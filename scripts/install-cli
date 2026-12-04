@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Install the glance CLI into Go's bin directory, then symlink it into
+# ~/.local/bin (on PATH).
+#
+# go install writes $GOBIN/glance when GOBIN is set, otherwise
+# $(go env GOPATH)/bin/glance. The symlink points at that file, so a later
+# install replaces the binary in place and the symlink keeps working.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${root}"
+
+version="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
+commit="$(git rev-parse --short HEAD 2>/dev/null || true)"
+
+go install \
+  -ldflags "-X github.com/hglattergotz/glance-go/internal/version.Version=${version} -X github.com/hglattergotz/glance-go/internal/version.Commit=${commit}" \
+  ./cmd/glance
+
+bindir="${GOBIN:-}"
+if [ -z "${bindir}" ]; then
+  bindir="$(go env GOBIN)"
+fi
+if [ -z "${bindir}" ]; then
+  bindir="$(go env GOPATH)/bin"
+fi
+
+binary="${bindir}/glance"
+if [ ! -x "${binary}" ]; then
+  echo "go install did not produce an executable at ${binary}" >&2
+  exit 1
+fi
+
+mkdir -p "${HOME}/.local/bin"
+ln -sfn "${binary}" "${HOME}/.local/bin/glance"
+
+echo "installed ${binary}"
+echo "symlinked ${HOME}/.local/bin/glance -> ${binary}"

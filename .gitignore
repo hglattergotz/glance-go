@@ -1,0 +1,6 @@
+/data/
+/glance
+/bin/
+/build/
+*.exe
+.DS_Store
