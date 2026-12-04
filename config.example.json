@@ -61,6 +61,9 @@
       "showDate": true,
       "showLocation": true,
       "showCountry": true
+    },
+    "recipe": {
+      "enabled": true
     }
   },
   "screens": {
