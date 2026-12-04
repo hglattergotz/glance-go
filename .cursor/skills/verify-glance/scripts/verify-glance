@@ -1,0 +1,450 @@
+#!/usr/bin/env bash
+# Launch, inspect, drive, and stop one disposable Glance instance.
+# Cleanup deletes the instance directory and leaves the evidence directory.
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+SKILL_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
+REPO=$(cd "$SKILL_DIR/../../.." && pwd)
+VERIFY_HOME=$(mkdir -p "${GLANCE_VERIFY_HOME:-/tmp/glance-verify}" && cd "${GLANCE_VERIFY_HOME:-/tmp/glance-verify}" && pwd)
+EVIDENCE_DEFAULT=$SKILL_DIR/artifacts
+STATE=$VERIFY_HOME/state.env
+export GLANCE_VERIFY_HOME=$VERIFY_HOME
+export GLANCE_VERIFY_SKILL=$SKILL_DIR
+export GLANCE_VERIFY_REPO=$REPO
+
+die() {
+  echo "verify-glance: $*" >&2
+  if [[ ${LAUNCH_OWNED:-} == 1 ]]; then
+    if [[ -n ${LOG:-} && -f $LOG ]]; then
+      echo "verify-glance: server log:" >&2
+      tail -n 40 "$LOG" >&2 || true
+    fi
+    if [[ -n ${PID:-} ]] && kill -0 "$PID" 2>/dev/null; then
+      kill -TERM "$PID" 2>/dev/null || true
+      wait "$PID" 2>/dev/null || true
+    fi
+    rm -rf "$VERIFY_HOME"
+  fi
+  exit 1
+}
+
+load_state() {
+  if [[ ! -f $STATE ]]; then
+    echo "verify-glance: no instance at $VERIFY_HOME. Run verify-glance launch." >&2
+    exit 1
+  fi
+  # shellcheck disable=SC1090
+  set -a
+  # shellcheck disable=SC1090
+  source "$STATE"
+  set +a
+}
+
+save_state() {
+  umask 077
+  cat >"$STATE" <<EOF
+PID=${PID:-}
+PORT=${PORT:-}
+ADDR=${ADDR:-}
+URL=${URL:-}
+DATA_DIR=${DATA_DIR:-}
+LOG=${LOG:-}
+BIN=${BIN:-}
+REPO=${REPO:-}
+EVIDENCE=${EVIDENCE:-}
+BROWSER_PID=${BROWSER_PID:-}
+EOF
+}
+
+record_chrome_pids() {
+  : >"$VERIFY_HOME/chrome.pid"
+  local pending=$BROWSER_PID
+  local pid child next
+  while [[ -n $pending ]]; do
+    next=
+    for pid in $pending; do
+      for child in $(ps -o pid= --ppid "$pid" 2>/dev/null || true); do
+        echo "$child" >>"$VERIFY_HOME/chrome.pid"
+        next="$next $child"
+      done
+    done
+    pending=$next
+  done
+}
+
+kill_one() {
+  local pid=$1
+  [[ -n $pid ]] || return 0
+  kill -0 "$pid" 2>/dev/null || return 0
+  kill -TERM "$pid" 2>/dev/null || true
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 0.1
+  done
+  kill -KILL "$pid" 2>/dev/null || true
+}
+
+pick_port() {
+  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+}
+
+ensure_deps() {
+  if [[ ! -d $SCRIPT_DIR/node_modules/playwright-core ]]; then
+    echo "verify-glance: installing playwright-core" >&2
+    (cd "$SCRIPT_DIR" && npm ci --ignore-scripts)
+  fi
+}
+
+cmd_launch() {
+  command -v go >/dev/null || die "go is not installed"
+  command -v curl >/dev/null || die "curl is not installed"
+  command -v python3 >/dev/null || die "python3 is not installed"
+  [[ -f $REPO/config.example.json ]] || die "config.example.json is missing from $REPO"
+  if [[ -f $STATE ]]; then
+    echo "verify-glance: $STATE already exists. Run verify-glance cleanup, or set GLANCE_VERIFY_HOME for a second instance." >&2
+    exit 1
+  fi
+  EVIDENCE=${GLANCE_VERIFY_EVIDENCE:-$EVIDENCE_DEFAULT}
+  mkdir -p "$EVIDENCE"
+  EVIDENCE=$(cd "$EVIDENCE" && pwd)
+  case $EVIDENCE in
+    "$VERIFY_HOME"|"$VERIFY_HOME"/*)
+      echo "verify-glance: evidence directory must stay outside $VERIFY_HOME" >&2
+      exit 1
+      ;;
+  esac
+  LAUNCH_OWNED=1
+  mkdir -p "$VERIFY_HOME/bin" "$VERIFY_HOME/data"
+  BIN=$VERIFY_HOME/bin/glance
+  DATA_DIR=$VERIFY_HOME/data
+  LOG=$VERIFY_HOME/serve.log
+  : >"$LOG"
+  echo "verify-glance: building $BIN" >&2
+  (cd "$REPO" && go build -o "$BIN" ./cmd/glance) || die "go build failed"
+  "$BIN" version >"$VERIFY_HOME/version.txt"
+  if [[ -n ${GLANCE_VERIFY_PORT:-} ]]; then
+    PORT=$GLANCE_VERIFY_PORT
+  else
+    PORT=$(pick_port)
+  fi
+  ADDR=127.0.0.1:$PORT
+  URL=http://$ADDR
+  BROWSER_PID=
+  echo "verify-glance: starting $URL data-dir $DATA_DIR" >&2
+  (
+    cd "$REPO" || exit 1
+    exec env -u DATABASE_PATH -u GLANCE_DATA_DIR -u GLANCE_ADDR -u GLANCE_ENV \
+      "$BIN" serve --addr "$ADDR" --data-dir "$DATA_DIR"
+  ) >"$LOG" 2>&1 &
+  PID=$!
+  save_state
+  local _
+  for _ in $(seq 1 75); do
+    if ready_once; then
+      LAUNCH_OWNED=
+      echo "url $URL"
+      echo "data-dir $DATA_DIR"
+      echo "pid $PID"
+      echo "version $(tr -d '\n' <"$VERIFY_HOME/version.txt")"
+      echo "evidence $EVIDENCE"
+      echo "ready"
+      return 0
+    fi
+    if ! kill -0 "$PID" 2>/dev/null; then
+      die "server exited before it was ready"
+    fi
+    sleep 0.2
+  done
+  die "server did not become ready"
+}
+
+ready_once() {
+  kill -0 "$PID" 2>/dev/null || return 1
+  grep -q "glance serve: addr $ADDR data-dir $DATA_DIR" "$LOG" || return 1
+  local out
+  out=$(env -u DATABASE_PATH "$BIN" healthcheck --data-dir "$DATA_DIR" --url "$URL/api/health" 2>/dev/null) || return 1
+  [[ $out == ok ]] || return 1
+  curl -fsS "$URL/" | grep -q '<title>Glance</title>' || return 1
+  curl -fsS "$URL/manage" | grep -q '<title>Glance Management</title>' || return 1
+  curl -fsS "$URL/api/config" | python3 -c 'import json,sys; json.load(sys.stdin)["display"]["screensaverTimeout"]' >/dev/null || return 1
+}
+
+cmd_doctor() {
+  command -v curl >/dev/null || die "curl is not installed"
+  command -v python3 >/dev/null || die "python3 is not installed"
+  load_state
+  [[ -n ${PID:-} ]] || die "state has no pid"
+  kill -0 "$PID" 2>/dev/null || die "pid $PID is not running"
+  local cmdline cwd running want headers body
+  cmdline=$(tr '\0' ' ' <"/proc/$PID/cmdline")
+  cmdline=${cmdline%% }
+  [[ $cmdline == "$BIN serve --addr $ADDR --data-dir $DATA_DIR" ]] || die "pid $PID command is '$cmdline'"
+  cwd=$(readlink -f "/proc/$PID/cwd")
+  [[ $cwd == "$(readlink -f "$REPO")" ]] || die "pid $PID cwd is $cwd, want $REPO"
+  port_owned_by "$PID" "$PORT" || die "pid $PID does not own $ADDR"
+  running=$(env -u DATABASE_PATH /proc/"$PID"/exe version)
+  want=$(cat "$VERIFY_HOME/version.txt")
+  [[ $running == "$want" ]] || die "running version $(printf %q "$running") != built $(printf %q "$want")"
+  local out
+  out=$(env -u DATABASE_PATH "$BIN" healthcheck --data-dir "$DATA_DIR" --url "$URL/api/health") || die "healthcheck failed"
+  [[ $out == ok ]] || die "healthcheck printed $out"
+  [[ -f $DATA_DIR/glance.db ]] || die "glance.db is missing"
+  headers=$(curl -sS -D - -o /dev/null "$URL/api/health") || die "health headers failed"
+  grep -qi '^X-Glance-Environment: production' <<<"$headers" || die "X-Glance-Environment is not production"
+  body=$(curl -fsS "$URL/api/health") || die "health body failed"
+  grep -q '"status":"ok"' <<<"$body" || die "health status is not ok"
+  grep -q '"database":"ok"' <<<"$body" || die "health database is not ok"
+  curl -fsS "$URL/" | grep -q '<title>Glance</title>' || die "/ is not the wall document"
+  curl -fsS "$URL/manage" | grep -q '<title>Glance Management</title>' || die "/manage is not the console document"
+  python3 -c 'import json,sys; n=json.load(open(sys.argv[1]))["display"]["screensaverTimeout"]; assert isinstance(n, int)' "$DATA_DIR/config.json" || die "config.json has no integer display.screensaverTimeout"
+  echo "url $URL"
+  echo "data-dir $DATA_DIR"
+  echo "pid $PID"
+  echo "version $(tr -d '\n' <"$VERIFY_HOME/version.txt")"
+  echo "environment production"
+  echo "database ok"
+  echo "ok"
+}
+
+port_owned_by() {
+  python3 - "$1" "$2" <<'PY'
+import os, pathlib, sys
+pid, port = sys.argv[1], int(sys.argv[2])
+hexport = f"{port:04X}"
+inodes = set()
+for name in ("/proc/net/tcp", "/proc/net/tcp6"):
+    try:
+        lines = open(name).read().splitlines()[1:]
+    except FileNotFoundError:
+        continue
+    for line in lines:
+        parts = line.split()
+        local, state, inode = parts[1], parts[3], parts[9]
+        if local.rsplit(":", 1)[1].upper() == hexport and state == "0A":
+            inodes.add(inode)
+if not inodes:
+    sys.exit(1)
+for fd in pathlib.Path(f"/proc/{pid}/fd").iterdir():
+    try:
+        target = os.readlink(fd)
+    except OSError:
+        continue
+    if target.startswith("socket:[") and target[8:-1] in inodes:
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
+cmd_cleanup() {
+  if [[ ! -f $STATE ]]; then
+    echo "verify-glance: nothing to clean"
+    return 0
+  fi
+  load_state
+  local evidence=${EVIDENCE:-}
+  case $evidence in
+    "$VERIFY_HOME"|"$VERIFY_HOME"/*)
+      echo "verify-glance: refusing to remove $VERIFY_HOME because evidence is inside it" >&2
+      exit 1
+      ;;
+  esac
+  if [[ -n ${BROWSER_PID:-} ]]; then
+    kill_one "$BROWSER_PID"
+  fi
+  if [[ -f $VERIFY_HOME/chrome.pid ]]; then
+    local cpid
+    while read -r cpid; do
+      kill_one "$cpid"
+    done <"$VERIFY_HOME/chrome.pid"
+  fi
+  if [[ -n ${PID:-} ]]; then
+    kill_one "$PID"
+  fi
+  rm -rf "$VERIFY_HOME"
+  echo "verify-glance: removed $VERIFY_HOME"
+}
+
+cmd_evidence() {
+  if [[ -f $STATE ]]; then
+    load_state
+    printf '%s\n' "$EVIDENCE"
+  else
+    printf '%s\n' "$EVIDENCE_DEFAULT"
+  fi
+}
+
+cmd_url() {
+  load_state
+  printf '%s\n' "$URL"
+}
+
+cmd_config() {
+  local sub=${1:-}
+  local dotted=${2:-}
+  [[ $sub == get && -n $dotted ]] || die "usage: verify-glance config get <dotted.path>"
+  load_state
+  python3 - "$DATA_DIR/config.json" "$dotted" <<'PY'
+import json, sys
+file, dotted = sys.argv[1], sys.argv[2]
+with open(file) as fh:
+    cur = json.load(fh)
+for part in dotted.split("."):
+    if isinstance(cur, dict) and part in cur:
+        cur = cur[part]
+    else:
+        print("missing")
+        raise SystemExit(0)
+if isinstance(cur, str):
+    print(cur)
+elif isinstance(cur, bool):
+    print("true" if cur else "false")
+elif isinstance(cur, int):
+    print(cur)
+elif isinstance(cur, float) and cur.is_integer():
+    print(int(cur))
+else:
+    json.dump(cur, sys.stdout)
+    print()
+PY
+}
+
+cmd_tags() {
+  load_state
+  python3 - "$DATA_DIR/glance.db" <<'PY'
+import os, sqlite3, sys
+db = sys.argv[1]
+if not os.path.isfile(db):
+    sys.stderr.write("verify-glance: database is missing\n")
+    raise SystemExit(1)
+conn = sqlite3.connect(db, timeout=5)
+conn.execute("PRAGMA query_only=ON")
+for (name,) in conn.execute("SELECT name FROM tags ORDER BY name"):
+    print(name)
+PY
+}
+
+cmd_files() {
+  local rel=${1:-}
+  [[ -n $rel ]] || die "usage: verify-glance files <path-inside-data-dir>"
+  load_state
+  python3 - "$DATA_DIR" "$rel" <<'PY'
+import os, sys
+root, rel = sys.argv[1], sys.argv[2]
+parts = rel.split("/")
+if rel.startswith("/") or ".." in parts or "" in parts:
+    sys.stderr.write("verify-glance: files path must stay inside the data directory\n")
+    raise SystemExit(1)
+full = os.path.join(root, rel)
+if not os.path.isdir(full):
+    raise SystemExit(0)
+for name in sorted(os.listdir(full)):
+    if os.path.isfile(os.path.join(full, name)):
+        print(name)
+PY
+}
+
+cmd_browser() {
+  local sub=${1:-}
+  [[ -n $sub ]] || die "usage: verify-glance browser <start|open|click|select|fill|upload|swipe|wait|assert|count|capture|title|url>"
+  shift
+  if [[ $sub == start ]]; then
+    cmd_browser_start
+    return
+  fi
+  load_state
+  export GLANCE_VERIFY_HOME
+  node "$SCRIPT_DIR/browser.mjs" "$sub" "$@"
+}
+
+cmd_browser_start() {
+  command -v node >/dev/null || die "node is not installed"
+  load_state
+  ensure_deps
+  export GLANCE_VERIFY_HOME GLANCE_VERIFY_SKILL GLANCE_VERIFY_REPO
+  export GLANCE_VERIFY_EVIDENCE=$EVIDENCE
+  export GLANCE_VERIFY_URL=$URL
+  if [[ -n ${BROWSER_PID:-} ]] && kill -0 "$BROWSER_PID" 2>/dev/null; then
+    if node "$SCRIPT_DIR/browser.mjs" ping >/dev/null 2>&1; then
+      echo "browser ready"
+      return 0
+    fi
+  fi
+  rm -f "$VERIFY_HOME/browser.sock" "$VERIFY_HOME/chrome.pid"
+  nohup node "$SCRIPT_DIR/browser.mjs" serve >>"$VERIFY_HOME/browser.log" 2>&1 </dev/null &
+  BROWSER_PID=$!
+  save_state
+  local _
+  for _ in $(seq 1 75); do
+    if node "$SCRIPT_DIR/browser.mjs" ping >/dev/null 2>&1; then
+      record_chrome_pids
+      echo "browser ready"
+      return 0
+    fi
+    if ! kill -0 "$BROWSER_PID" 2>/dev/null; then
+      echo "verify-glance: browser exited" >&2
+      cat "$VERIFY_HOME/browser.log" >&2 || true
+      exit 1
+    fi
+    sleep 0.2
+  done
+  echo "verify-glance: browser did not become ready" >&2
+  cat "$VERIFY_HOME/browser.log" >&2 || true
+  exit 1
+}
+
+usage() {
+  cat >&2 <<EOF
+usage: verify-glance <command>
+
+  launch
+  doctor
+  cleanup
+  url
+  evidence
+  config get <dotted.path>
+  tags
+  files <path-inside-data-dir>
+  browser start
+  browser open <path>
+  browser click --role <role> --name <name> | --testid <id> | --selector <css> | --text <text>
+  browser select --value <option> [target]
+  browser fill --value <text> [target]
+  browser upload --file <path> [target]
+  browser swipe --dx <pixels> [target]
+  browser wait [target]
+  browser assert [target] [--class <token>] [--lacks-class <token>] [--absent]
+  browser count [target]
+  browser capture <name>
+  browser title
+  browser url
+EOF
+}
+
+main() {
+  local cmd=${1:-}
+  if [[ -z $cmd || $cmd == -h || $cmd == --help ]]; then
+    usage
+    exit 2
+  fi
+  shift
+  case $cmd in
+    launch) cmd_launch ;;
+    doctor) cmd_doctor ;;
+    cleanup) cmd_cleanup ;;
+    url) cmd_url ;;
+    evidence) cmd_evidence ;;
+    config) cmd_config "$@" ;;
+    tags) cmd_tags ;;
+    files) cmd_files "$@" ;;
+    browser) cmd_browser "$@" ;;
+    *)
+      echo "verify-glance: unknown command $cmd" >&2
+      usage
+      exit 2
+      ;;
+  esac
+}
+
+main "$@"
