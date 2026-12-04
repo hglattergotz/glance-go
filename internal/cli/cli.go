@@ -21,6 +21,7 @@ import (
 	"github.com/hglattergotz/glance-go/internal/configstore"
 	"github.com/hglattergotz/glance-go/internal/geocode"
 	"github.com/hglattergotz/glance-go/internal/health"
+	"github.com/hglattergotz/glance-go/internal/imageproc"
 	"github.com/hglattergotz/glance-go/internal/jsonx"
 	"github.com/hglattergotz/glance-go/internal/server"
 	"github.com/hglattergotz/glance-go/internal/version"
@@ -56,13 +57,6 @@ func (e *UsageError) Error() string { return e.msg }
 
 func usagef(format string, args ...any) error {
 	return &UsageError{msg: fmt.Sprintf(format, args...)}
-}
-
-// NotImplementedError is a command whose flags parse and whose work is later.
-type NotImplementedError struct{ Command string }
-
-func (e *NotImplementedError) Error() string {
-	return e.Command + ": not implemented"
 }
 
 type command struct {
@@ -129,7 +123,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) er
 	case "config validate":
 		return runConfigValidate(inv, stdout)
 	case "thumbnails rebuild":
-		return &NotImplementedError{Command: inv.name}
+		return runThumbnails(inv, stdout)
 	default:
 		return usagef("unknown command %q\nRun 'glance --help' for the command list.", inv.name)
 	}
@@ -236,6 +230,18 @@ func runGeocode(inv *invocation, stdout io.Writer, getenv func(string) string) e
 		return nil
 	}
 	fmt.Fprintf(stdout, "processed %d succeeded %d failed %d\n", stats.Processed, stats.Succeeded, stats.Failed)
+	return nil
+}
+
+func runThumbnails(inv *invocation, stdout io.Writer) error {
+	res, err := imageproc.Rebuild(filepath.Join(inv.dataDir, "slideshow"))
+	if err != nil {
+		return fmt.Errorf("thumbnails rebuild: %w", err)
+	}
+	fmt.Fprintf(stdout, "created %d skipped %d\n", res.Created, res.Skipped)
+	if len(res.Errors) > 0 {
+		return fmt.Errorf("thumbnails rebuild: %s", strings.Join(res.Errors, "; "))
+	}
 	return nil
 }
 
@@ -604,7 +610,8 @@ Flags:
   glance thumbnails rebuild [flags]
 
 Rebuild JPEG thumbnails under <data-dir>/slideshow/.thumbnails/, keeping
-each original filename. Not implemented yet.
+each original filename. A thumbnail that already exists is left in place.
+Missing thumbnails are written as JPEG. Prints created N skipped N.
 
 Flags:
   --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)

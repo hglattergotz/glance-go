@@ -97,11 +97,11 @@ func TestRecipeTagWithCommaAndNotImplementedCreate(t *testing.T) {
 		t.Fatalf("tags %s", rec.Body.String())
 	}
 	rec = call(app, http.MethodPost, "/api/recipe/create", `{"title":"Soup"}`)
-	if rec.Code != http.StatusNotImplemented {
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "not implemented") {
 		t.Fatalf("create recipe %d %s", rec.Code, rec.Body.String())
 	}
 	rec = call(app, http.MethodPost, "/api/slideshow/upload", "")
-	if rec.Code != http.StatusNotImplemented {
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Failed to upload images") {
 		t.Fatalf("upload %d %s", rec.Code, rec.Body.String())
 	}
 	rec = call(app, http.MethodGet, "/api/photos/refresh-stream", "")

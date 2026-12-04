@@ -131,7 +131,7 @@ func (a *App) routes() {
 	mux.HandleFunc("/api/recipe/{rest...}", a.dispatchRecipe)
 	mux.HandleFunc("GET /api/slideshow/images", a.listImages)
 	mux.HandleFunc("POST /api/slideshow/delete", a.deleteImages)
-	mux.HandleFunc("POST /api/slideshow/upload", notImplemented)
+	mux.HandleFunc("POST /api/slideshow/upload", a.uploadSlideshow)
 	mux.HandleFunc("GET /api/slideshow/image/{path...}", a.getImage)
 	mux.HandleFunc("GET /api/slideshow/thumbnail/{path...}", a.getThumbnail)
 	mux.HandleFunc("GET /api/photos/refresh-stream", a.photosDisabled)
@@ -159,9 +159,9 @@ func (a *App) dispatchRecipe(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodDelete && len(parts) == 2 && parts[0] == "tags":
 		a.deleteTag(w, with(parts[1]))
 	case r.Method == http.MethodPost && rest == "create":
-		notImplemented(w, r)
+		a.createRecipe(w, r)
 	case r.Method == http.MethodPost && rest == "create-from-url":
-		notImplemented(w, r)
+		a.createRecipeFromURL(w, r)
 	case r.Method == http.MethodGet && len(parts) == 1:
 		a.getRecipe(w, with(parts[0]))
 	case r.Method == http.MethodPut && len(parts) == 1:
@@ -185,10 +185,6 @@ func (a *App) dispatchRecipe(w http.ResponseWriter, r *http.Request) {
 }
 
 type pathIDKey struct{}
-
-func notImplemented(w http.ResponseWriter, r *http.Request) {
-	writeError(w, http.StatusNotImplemented, "Not implemented", "not implemented")
-}
 
 func (a *App) requireDB(w http.ResponseWriter) (*sql.DB, bool) {
 	if a.DB == nil || a.DBErr != nil {

@@ -13,11 +13,9 @@ go test ./...
 
 Expect every package to pass.
 
-`thumbnails rebuild` is still not implemented. It exits 1 with `not implemented`. These HTTP routes answer 501 until the photo and recipe import work lands:
+`glance thumbnails rebuild` writes a missing JPEG thumbnail under `slideshow/.thumbnails/` and leaves a thumbnail that already exists in place, including its filename. It prints `created N skipped N`. `POST /api/slideshow/upload` stores the original bytes and a JPEG thumbnail fitted inside 400×400 at quality 80, after EXIF rotation. GPS is reverse-geocoded when `google.apiKey` is set; a missing key leaves `geocode_status` pending.
 
-- `POST /api/slideshow/upload`
-- `POST /api/recipe/create`
-- `POST /api/recipe/create-from-url`
+`POST /api/recipe/create` and `POST /api/recipe/create-from-url` call OpenAI with the Node prompts, the same request payload, and the same normalisation. Imported recipes store equipment and notes. A URL import is stored as `source_type` `url`. There is no server-sent event stream. `GET /api/photos/refresh-stream` still answers `Photos module not implemented`.
 
 Then run the server and the healthcheck against it. Use a free port if 3012 is taken. The data directory is empty at first, so the first `serve` creates `glance.db`.
 
@@ -72,6 +70,18 @@ printf '%s\n' '{"google":{"apiKey":""}}' > "${data}/config.json"
 ```
 
 `config validate` fails until `config.json` exists. `backup` prints a path under `backups/manual-`. `geocode retry` prints `skipped` when `google.apiKey` is empty. Do not `restore` while this server is running: it must refuse because the server holds `glance.lock`.
+
+On an empty data directory, thumbnail rebuild prints `created 0 skipped 0`. A JSON body with no URL is HTTP 400 and says `URL is required`. An upload that is not multipart is HTTP 500 and says `Failed to upload images`.
+
+```bash
+/tmp/glance-go thumbnails rebuild --data-dir "${data}" | grep -qx "created 0 skipped 0"
+code=$(curl -sS -o /tmp/glance-url.json -w "%{http_code}" -X POST http://127.0.0.1:3012/api/recipe/create-from-url -H 'content-type: application/json' -d '{}')
+test "${code}" = "400"
+grep -q "URL is required" /tmp/glance-url.json
+code=$(curl -sS -o /tmp/glance-upload.json -w "%{http_code}" -X POST http://127.0.0.1:3012/api/slideshow/upload)
+test "${code}" = "500"
+grep -q "Failed to upload images" /tmp/glance-upload.json
+```
 
 `glance version` prints `glance` and the build version. `glance --help` lists `serve`, `healthcheck`, `version`, `backup`, `restore`, `db check`, `geocode retry`, `thumbnails rebuild`, and `config validate`.
 

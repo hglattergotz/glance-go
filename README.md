@@ -2,7 +2,7 @@
 
 Go rewrite of [glance](https://github.com/hglattergotz/glance): one binary serves the wall display at `/` and the management console at `/manage`, and it is the operator CLI.
 
-`serve` opens `glance.db`, answers the JSON API under `/api`, and runs the nightly backup and geocode retry jobs. The pages at `/` and `/manage` are still a static placeholder. `thumbnails rebuild`, slideshow upload, and recipe import are not implemented yet.
+`serve` opens `glance.db`, answers the JSON API under `/api`, and runs the nightly backup and geocode retry jobs. `/` and `/manage` serve the Vue screens. Slideshow upload and `thumbnails rebuild` write JPEG thumbnails, and recipe import accepts images, text, and a URL. `GET /api/photos/refresh-stream` stays disabled. The pages poll; there is no server-sent event stream.
 
 ```bash
 go test ./...

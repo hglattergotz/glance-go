@@ -144,6 +144,44 @@ func floatPtr(v *float64) any {
 	return *v
 }
 
+// Record is a full photo row written by an upload.
+type Record struct {
+	Filename         string
+	Orientation      string
+	Width            int
+	Height           int
+	DateTaken        *string
+	Latitude         *float64
+	Longitude        *float64
+	City             *string
+	Region           *string
+	RegionShort      *string
+	Country          *string
+	FormattedAddress *string
+	GeocodeStatus    string
+}
+
+// Save inserts a photo, including the date and place fields Insert leaves empty.
+func Save(db *sql.DB, p Record) (int, error) {
+	status := p.GeocodeStatus
+	if status == "" {
+		status = "no_gps"
+	}
+	res, err := db.Exec(`INSERT INTO photos (
+		filename, orientation, width, height, date_taken, latitude, longitude,
+		city, region, region_short, country, formatted_address, geocode_status)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.Filename, p.Orientation, p.Width, p.Height, ptr(p.DateTaken),
+		floatPtr(p.Latitude), floatPtr(p.Longitude),
+		ptr(p.City), ptr(p.Region), ptr(p.RegionShort), ptr(p.Country), ptr(p.FormattedAddress),
+		status)
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	return int(id), err
+}
+
 // Status returns geocode_status for a photo.
 func Status(db *sql.DB, id int) (string, error) {
 	var s string

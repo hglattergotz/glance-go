@@ -29,16 +29,7 @@ type Parsed struct {
 // An explicit or calculated timing source is kept as given and does not
 // invent a total. Otherwise prep and cook with no total become a calculated total.
 func ParseOpenAIResponse(content string) (Parsed, error) {
-	jsonContent := strings.TrimSpace(content)
-	if strings.HasPrefix(jsonContent, "```json") {
-		jsonContent = jsonContent[len("```json"):]
-	} else if strings.HasPrefix(jsonContent, "```") {
-		jsonContent = jsonContent[3:]
-	}
-	if strings.HasSuffix(jsonContent, "```") {
-		jsonContent = jsonContent[:len(jsonContent)-3]
-	}
-	jsonContent = strings.TrimSpace(jsonContent)
+	jsonContent := stripFence(content)
 
 	var parsed map[string]any
 	if err := json.Unmarshal([]byte(jsonContent), &parsed); err != nil {
@@ -98,6 +89,19 @@ func ParseOpenAIResponse(content string) (Parsed, error) {
 		TimingSource: source, TimingNotes: notes, Servings: servings,
 		Equipment: stringList(parsed["equipment"]), Notes: stringList(parsed["notes"]),
 	}, nil
+}
+
+func stripFence(content string) string {
+	jsonContent := strings.TrimSpace(content)
+	if strings.HasPrefix(jsonContent, "```json") {
+		jsonContent = jsonContent[len("```json"):]
+	} else if strings.HasPrefix(jsonContent, "```") {
+		jsonContent = jsonContent[3:]
+	}
+	if strings.HasSuffix(jsonContent, "```") {
+		jsonContent = jsonContent[:len(jsonContent)-3]
+	}
+	return strings.TrimSpace(jsonContent)
 }
 
 func normalizeTiming(raw any) (prep, cook, total *int, source string, notes *string) {

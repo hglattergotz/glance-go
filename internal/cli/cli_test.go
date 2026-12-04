@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,7 +77,7 @@ func TestCommandHelp(t *testing.T) {
 		{[]string{"restore", "--help"}, []string{"--from", "--data-dir", "glance.lock"}, "Not implemented yet."},
 		{[]string{"db", "check", "--help"}, []string{"glance.db", "--data-dir", "integrity_check"}, "Not implemented yet."},
 		{[]string{"geocode", "retry", "--help"}, []string{"--limit", "--data-dir", "pending"}, "Not implemented yet."},
-		{[]string{"thumbnails", "rebuild", "--help"}, []string{"--data-dir", ".thumbnails", "Not implemented yet."}, ""},
+		{[]string{"thumbnails", "rebuild", "--help"}, []string{"--data-dir", ".thumbnails", "left in place"}, "Not implemented yet."},
 		{[]string{"config", "validate", "--help"}, []string{"config.json", "--data-dir"}, "Not implemented yet."},
 		{[]string{"db", "--help"}, []string{"check"}, "Not implemented yet."},
 		{[]string{"geocode", "--help"}, []string{"retry"}, ""},
@@ -294,25 +296,67 @@ func TestUsageExitCode(t *testing.T) {
 	}
 }
 
-func TestNotImplemented(t *testing.T) {
-	cases := [][]string{
-		{"thumbnails", "rebuild"},
-		{"--data-dir", t.TempDir(), "thumbnails", "rebuild"},
+func TestThumbnailsRebuild(t *testing.T) {
+	dir := t.TempDir()
+	slide := filepath.Join(dir, "slideshow")
+	if err := os.MkdirAll(filepath.Join(slide, ".thumbnails"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	for _, args := range cases {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			code, stdout, stderr := runCLI(args, nil)
-			if code != 1 {
-				t.Fatalf("exit %d stdout %q stderr %s", code, stdout, stderr)
-			}
-			if stdout != "" {
-				t.Fatalf("stdout %q", stdout)
-			}
-			if !strings.Contains(stderr, "not implemented") {
-				t.Fatalf("stderr %s", stderr)
-			}
-		})
+	if err := os.MkdirAll(filepath.Join(slide, "old_images"), 0o755); err != nil {
+		t.Fatal(err)
 	}
+	png := tinyPNG(t)
+	if err := os.WriteFile(filepath.Join(slide, "a.png"), png, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(slide, ".thumbnails", "a.png"), []byte("KEEP"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(slide, "b.png"), png, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(slide, "old_images", "c.png"), png, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(slide, ".hidden.png"), png, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runCLI([]string{"--data-dir", dir, "thumbnails", "rebuild"}, nil)
+	if code != 0 || stderr != "" || stdout != "created 1 skipped 1\n" {
+		t.Fatalf("exit %d stdout %q stderr %s", code, stdout, stderr)
+	}
+	kept, err := os.ReadFile(filepath.Join(slide, ".thumbnails", "a.png"))
+	if err != nil || string(kept) != "KEEP" {
+		t.Fatalf("kept %q %v", kept, err)
+	}
+	made, err := os.ReadFile(filepath.Join(slide, ".thumbnails", "b.png"))
+	if err != nil || len(made) < 2 || made[0] != 0xFF || made[1] != 0xD8 {
+		t.Fatalf("thumb %v %v", made, err)
+	}
+	if _, err := os.Stat(filepath.Join(slide, ".thumbnails", "c.png")); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(slide, ".thumbnails", ".hidden.png")); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+}
+
+func TestThumbnailsRebuildEmpty(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := runCLI([]string{"--data-dir", dir, "thumbnails", "rebuild"}, nil)
+	if code != 0 || stderr != "" || stdout != "created 0 skipped 0\n" {
+		t.Fatalf("exit %d stdout %q stderr %s", code, stdout, stderr)
+	}
+}
+
+func tinyPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 8, 4))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 func TestVersion(t *testing.T) {
