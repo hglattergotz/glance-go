@@ -1,0 +1,85 @@
+/**
+ * Clock Module Styles
+ * 
+ * Self-contained CSS for the Clock module.
+ * 
+ * This file contains styles specific to:
+ * - ClockTile.vue (dashboard tile)
+ * - ClockDetail.vue (full-screen clock view)
+ * 
+ * Import in components:
+ * <style scoped>
+ * @import './clock.module.css';
+ * </style>
+ */
+
+/* ============================================
+   Clock Tile View - Dashboard
+   ============================================ */
+
+/* Responsive text sizes using viewport units for better scaling on high-res displays */
+.clock-time {
+  font-size: clamp(3rem, 8vw, 12rem);
+  line-height: 1;
+}
+
+.clock-period {
+  font-size: clamp(1rem, 2.5vw, 3rem);
+  line-height: 1;
+  padding-bottom: 0.1em;
+}
+
+.clock-date {
+  font-size: clamp(1rem, 2.5vw, 3rem);
+  line-height: 1.2;
+}
+
+.clock-day {
+  font-size: clamp(0.875rem, 2vw, 2rem);
+  line-height: 1.2;
+}
+
+/* ============================================
+   Clock Detail View - Full Screen
+   ============================================ */
+
+/* Container with responsive margins - defines the box for text to fill */
+/* Uses standard content-boundary class from main.css */
+.clock-detail-container {
+  /* Set up container query context */
+  container-type: size;
+  container-name: clock-container;
+}
+
+/* Time text - font size is set dynamically via JavaScript to fill container */
+.clock-detail-time {
+  line-height: 1;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* AM/PM period - font size is set dynamically via JavaScript proportionally to time */
+.clock-detail-period {
+  line-height: 1;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* Spacing between time and AM/PM - responsive to container */
+.clock-detail-period-spacing {
+  margin-left: clamp(0.5rem, 2cqw, 2rem);
+}
+
+/* Date text - scales to fill container using container queries */
+.clock-detail-date {
+  /* Smaller than time text - about 1/10 the size */
+  font-size: clamp(1rem, 4cqw, 3rem);
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+/* Spacing between time and date - responsive to container */
+.clock-detail-date-spacing {
+  margin-top: clamp(1rem, 4cqw, 3rem);
+}
+

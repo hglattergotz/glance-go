@@ -1,0 +1,602 @@
+/**
+ * Slideshow Module Styles
+ * 
+ * Self-contained CSS for the Slideshow module.
+ * 
+ * This file contains styles specific to:
+ * - SlideshowDetail.vue (full-screen slideshow view)
+ * - SlideshowConfig.vue (management interface)
+ * 
+ * Import in components:
+ * <style scoped>
+ * @import './slideshow.module.css';
+ * </style>
+ */
+
+/* ============================================
+   Slideshow Detail View - Full Screen
+   ============================================ */
+
+/* Container takes full screen with black background */
+.slideshow-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #000;
+  overflow: hidden;
+}
+
+/* Slide wrapper - contains background + main image + overlay */
+.slide-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ============================================
+   Transition Mode: Fade (default, auto-advance)
+   ============================================ */
+.slide-wrapper.transition-fade {
+  transition: opacity 1s ease-in-out;
+  /* Hint browser to pre-render this layer for smoother transitions */
+  will-change: opacity;
+}
+
+.slide-wrapper.transition-fade.active {
+  opacity: 1;
+  z-index: 2;
+}
+
+.slide-wrapper.transition-fade.inactive {
+  /* Use tiny opacity instead of 0 to force browser to pre-render blur effect */
+  opacity: 0.001;
+  z-index: 1;
+}
+
+/* ============================================
+   Transition Mode: Slide Left (swipe forward)
+   Outgoing exits left, incoming enters from right
+   Uses CSS animations for reliable simultaneous movement
+   ============================================ */
+.slide-wrapper.transition-slide-left {
+  /* Hint browser to pre-render this layer */
+  will-change: transform;
+}
+
+.slide-wrapper.transition-slide-left.active {
+  opacity: 1;
+  z-index: 2;
+  animation: slideInFromRight 0.4s ease-out forwards;
+}
+
+.slide-wrapper.transition-slide-left.inactive {
+  opacity: 1;
+  z-index: 1;
+  animation: slideOutToLeft 0.4s ease-out forwards;
+}
+
+/* ============================================
+   Transition Mode: Slide Right (swipe backward)
+   Outgoing exits right, incoming enters from left
+   Uses CSS animations for reliable simultaneous movement
+   ============================================ */
+.slide-wrapper.transition-slide-right {
+  /* Hint browser to pre-render this layer */
+  will-change: transform;
+}
+
+.slide-wrapper.transition-slide-right.active {
+  opacity: 1;
+  z-index: 2;
+  animation: slideInFromLeft 0.4s ease-out forwards;
+}
+
+.slide-wrapper.transition-slide-right.inactive {
+  opacity: 1;
+  z-index: 1;
+  animation: slideOutToRight 0.4s ease-out forwards;
+}
+
+/* ============================================
+   Slide Keyframe Animations
+   ============================================ */
+@keyframes slideInFromRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutToLeft {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slideInFromLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutToRight {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Blurred background layer */
+.slide-background {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(25px);
+  transform: scale(1.15) translateZ(0); /* Scale + force GPU layer */
+  opacity: 0.7;
+  /* Force browser to cache this as a GPU texture layer */
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Main image layer - contained, never cropped */
+.slide-main {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 1;
+}
+
+/* ============================================
+   Portrait Pair Layout
+   ============================================ */
+
+.portrait-pair-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+}
+
+.portrait-half {
+  position: relative;
+  flex: 1;
+  max-width: 50%;
+  overflow: hidden;
+}
+
+.portrait-half .slide-background {
+  /* Hide blurred background for paired portraits - we use cover instead */
+  display: none;
+}
+
+.portrait-half .slide-main {
+  /* Fill width, crop top/bottom equally */
+  object-fit: cover;
+  object-position: center;
+}
+
+.portrait-gap {
+  width: 8px;
+  flex-shrink: 0;
+  background-color: #000;
+}
+
+/* ============================================
+   Metadata & Time Overlay
+   ============================================ */
+
+/* Container for stacked overlays (time + metadata) */
+.slide-overlay-container {
+  position: absolute;
+  bottom: clamp(1rem, 2vw, 2rem); /* Same as top content boundary */
+  left: clamp(1rem, 2vw, 2rem); /* Respect left content boundary */
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+/* Time display - compact overlay */
+.slide-time {
+  background: rgba(0, 0, 0, 0.3);
+  color: white;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.25rem;
+  font-size: 1.7rem;
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+
+/* Metadata overlay */
+.slide-metadata {
+  background: rgba(0, 0, 0, 0.3);
+  color: white;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.25rem;
+  font-size: 0.95rem;
+  backdrop-filter: blur(4px);
+  max-width: calc(100vw - clamp(2rem, 4vw, 4rem)); /* Respect both side margins */
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Portrait pair metadata - stacked lines */
+.slide-metadata.portrait-pair-metadata {
+  white-space: normal;
+}
+
+.metadata-line {
+  display: flex;
+  align-items: center;
+  padding: 0.25rem 0;
+}
+
+.metadata-line:first-child {
+  padding-top: 0;
+}
+
+.metadata-line:last-child {
+  padding-bottom: 0;
+}
+
+.arrow-indicator {
+  opacity: 0.85;
+  margin-right: 0.6rem;
+  font-size: 0.7rem;
+  flex-shrink: 0;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ============================================
+   Legacy styles (kept for compatibility)
+   ============================================ */
+
+/* Image layer - positioned absolutely for crossfade stacking */
+.slideshow-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 1s ease-in-out;
+}
+
+/* Active image is visible */
+.slideshow-image.active {
+  opacity: 1;
+  z-index: 2;
+}
+
+/* Inactive image is hidden but ready for transition */
+.slideshow-image.inactive {
+  opacity: 0;
+  z-index: 1;
+}
+
+/* Preload image - hidden, used only for preloading */
+.slideshow-preload {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ============================================
+   Slideshow Config View - Management
+   ============================================ */
+
+/* Duration selector button bar - matches clock time format selector */
+.slideshow-duration-bar {
+  display: flex;
+  background-color: var(--dark-border, #374151);
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+}
+
+.slideshow-duration-btn {
+  flex: 1;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 0.375rem;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--dark-text-secondary, #9ca3af);
+}
+
+.slideshow-duration-btn:hover {
+  background-color: var(--dark-bg, #1f2937);
+}
+
+.slideshow-duration-btn.active {
+  background-color: #3b82f6;
+  color: white;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* Upload area */
+.slideshow-upload-area {
+  border: 2px dashed var(--dark-border, #374151);
+  border-radius: 0.75rem;
+  padding: clamp(1.5rem, 3vw, 3rem);
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background-color: var(--dark-bg, #1f2937);
+}
+
+.slideshow-upload-area:hover {
+  border-color: #3b82f6;
+  background-color: rgba(59, 130, 246, 0.1);
+}
+
+.slideshow-upload-area.dragover {
+  border-color: #3b82f6;
+  background-color: rgba(59, 130, 246, 0.15);
+}
+
+.slideshow-upload-icon {
+  font-size: clamp(2rem, 4vw, 3rem);
+  margin-bottom: 0.5rem;
+}
+
+.slideshow-upload-text {
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  color: var(--dark-text-secondary, #9ca3af);
+}
+
+.slideshow-upload-text-primary {
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+/* Thumbnail grid - always 3 columns, full height */
+.slideshow-thumbnail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(0.5rem, 1vw, 1rem);
+  overflow-y: auto;
+  padding: 0.5rem;
+  padding-bottom: 1rem;
+}
+
+.slideshow-thumbnail-item {
+  position: relative;
+  /* Use padding-bottom trick for reliable aspect ratio on mobile */
+  width: 100%;
+  padding-bottom: 100%; /* 1:1 aspect ratio */
+  height: 0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background-color: var(--dark-bg, #1f2937);
+}
+
+.slideshow-thumbnail-item:hover {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.slideshow-thumbnail-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-orientation: none; /* Don't auto-rotate based on EXIF - we handle rotation server-side */
+}
+
+/* Checkbox overlay for delete mode */
+.slideshow-thumbnail-checkbox {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  background-color: rgba(0, 0, 0, 0.5);
+  border: 2px solid white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.slideshow-thumbnail-checkbox.checked {
+  background-color: #3b82f6;
+  border-color: #3b82f6;
+}
+
+.slideshow-thumbnail-checkbox-icon {
+  color: white;
+  font-size: 0.875rem;
+  opacity: 0;
+}
+
+.slideshow-thumbnail-checkbox.checked .slideshow-thumbnail-checkbox-icon {
+  opacity: 1;
+}
+
+/* Selected thumbnail highlight */
+.slideshow-thumbnail-item.selected {
+  outline: 3px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* Delete mode controls */
+.slideshow-delete-controls {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.slideshow-btn {
+  padding: 0.75rem 1rem;
+  min-height: 44px;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.slideshow-btn-primary {
+  background-color: #3b82f6;
+  color: white;
+}
+
+.slideshow-btn-primary:hover {
+  background-color: #2563eb;
+}
+
+.slideshow-btn-danger {
+  background-color: #ef4444;
+  color: white;
+}
+
+.slideshow-btn-danger:hover {
+  background-color: #dc2626;
+}
+
+.slideshow-btn-secondary {
+  background-color: var(--dark-border, #374151);
+  color: var(--dark-text, #f9fafb);
+}
+
+.slideshow-btn-secondary:hover {
+  background-color: #4b5563;
+}
+
+.slideshow-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Empty state */
+.slideshow-empty-state {
+  text-align: center;
+  padding: clamp(2rem, 4vw, 4rem);
+  color: var(--dark-text-secondary, #9ca3af);
+}
+
+.slideshow-empty-icon {
+  font-size: clamp(3rem, 6vw, 5rem);
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+
+.slideshow-empty-text {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+
+/* Loading spinner */
+.slideshow-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.slideshow-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--dark-border, #374151);
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: slideshow-spin 1s linear infinite;
+}
+
+@keyframes slideshow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Image count badge */
+.slideshow-image-count {
+  font-size: clamp(0.75rem, 1.2vw, 0.875rem);
+  color: var(--dark-text-secondary, #9ca3af);
+  margin-bottom: 0.5rem;
+}
+
+/* Toggle switch - matches calendar toggle style */
+.slideshow-toggle {
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  background-color: #4b5563;
+  border-radius: 9999px;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+  /* Use min-height/width for touch target instead of padding */
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slideshow-toggle:hover {
+  background-color: #6b7280;
+}
+
+.slideshow-toggle.active {
+  background-color: #3b82f6;
+}
+
+.slideshow-toggle.active:hover {
+  background-color: #2563eb;
+}
+
+.slideshow-toggle-knob {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  transform: translateY(-50%);
+  width: 1.25rem;
+  height: 1.25rem;
+  background-color: white;
+  border-radius: 9999px;
+  transition: left 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.slideshow-toggle.active .slideshow-toggle-knob {
+  left: calc(100% - 1.25rem - 2px);
+}
+

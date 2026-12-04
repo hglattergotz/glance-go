@@ -1,0 +1,44 @@
+/**
+ * Responsive Utilities
+ * 
+ * Shared responsive CSS utilities that can be used across modules.
+ * These provide common patterns for responsive text sizes, spacing, etc.
+ * 
+ * Import this file in components that need responsive utilities:
+ * @import '~/assets/css/responsive-utilities.css';
+ * 
+ * Or import globally in main.css if needed.
+ */
+
+@layer utilities {
+  /* 
+   * Responsive Text Sizes
+   * Use clamp() for text that scales with viewport
+   */
+  
+  /* 
+   * Responsive Spacing
+   * Use clamp() for padding, margins, gaps that scale with viewport
+   */
+  
+  /* Responsive padding - scales with viewport */
+  .p-responsive {
+    padding: clamp(1rem, 2vw, 2rem);
+  }
+  
+  /* Responsive gap - scales with viewport */
+  .gap-responsive {
+    gap: clamp(1rem, 1.5vw, 1.5rem);
+  }
+  
+  /* Responsive gap for larger spacing */
+  .gap-responsive-lg {
+    gap: clamp(1.5rem, 2vw, 2rem);
+  }
+  
+  /* 
+   * Responsive Layout Utilities
+   * Common patterns for responsive layouts
+   */
+}
+

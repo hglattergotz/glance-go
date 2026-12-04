@@ -1,5 +1,5 @@
 // Package web holds the static frontend embedded in the glance binary.
-// The Vite build replaces web/dist; these files are the scaffold placeholder.
+// web/ui is the Vite project. `npm run build` there writes web/dist.
 package web
 
 import "embed"

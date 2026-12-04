@@ -74,7 +74,7 @@ func Serve(ctx context.Context, ln net.Listener, app *api.App) error {
 	}
 }
 
-// NewHandler serves the placeholder frontend and the API.
+// NewHandler serves the embedded Vue screens and the API.
 func NewHandler(app *api.App) http.Handler {
 	sub, err := fs.Sub(web.Dist, "dist")
 	if err != nil {

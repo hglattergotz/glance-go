@@ -1,0 +1,513 @@
+/* Import responsive utilities - must come first per CSS spec */
+@import './responsive-utilities.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   CSS Custom Properties (Global Color System)
+   ============================================ */
+:root {
+  /* Core backgrounds */
+  --color-bg: #0a0a0a;
+  --color-surface: rgba(255, 255, 255, 0.03);
+  --color-card: rgba(255, 255, 255, 0.05);
+  --color-card-hover: rgba(255, 255, 255, 0.08);
+  --color-card-highlighted: rgba(255, 255, 255, 0.1);
+  
+  /* Borders */
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-border-active: rgba(255, 255, 255, 0.2);
+  
+  /* Text */
+  --color-text: #ffffff;
+  --color-text-secondary: rgba(255, 255, 255, 0.7);
+  --color-text-tertiary: rgba(255, 255, 255, 0.5);
+  
+  /* Accent colors */
+  --color-accent: #007aff;
+  --color-success: #34c759;
+  --color-warning: #ff9500;
+  --color-error: #ff3b30;
+}
+
+/* Custom styles for touchscreen dashboard - iOS/Tesla inspired */
+@layer base {
+  html {
+    /* Not @apply h-full: `.tile-small-square.h-full` below uses h-full as a
+       compound selector, and @apply drags it in as `html.tile-small-square`. */
+    height: 100%;
+    /* Responsive base font size - scales with viewport */
+    /* This makes all rem-based sizes scale proportionally */
+    /* Min: 14px (small screens), Max: 18px (large screens) */
+    font-size: clamp(14px, 1.2vw + 8px, 18px);
+    /* Smooth scrolling */
+    scroll-behavior: smooth;
+  }
+  
+  body {
+    /* Not @apply for h-full / bg-dark-bg: both double as ancestor or compound
+       selectors below (`.tile-small-square.h-full`, `.bg-dark-bg input[...]`,
+       `.bg-dark-bg button`), and @apply rewrites those onto `body`. */
+    height: 100%;
+    background-color: theme('colors.dark-bg');
+    @apply text-dark-text font-system;
+    /* Prevent text selection on touchscreen */
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    /* Prevent context menu on long press */
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    /* Smooth font rendering */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Prevent zoom on double tap */
+    touch-action: manipulation;
+  }
+  
+  /* Custom scrollbar for webkit browsers */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  
+  /* No @apply anywhere in this pseudo-element block, by rule rather than per-class.
+     @apply pulls in every rule where the applied class is used as an ancestor or
+     compound selector and rewrites the prefix onto the applying selector — so a
+     single `.bg-dark-border foo {}` added anywhere in this file would silently turn
+     these into `::-webkit-scrollbar-thumb foo`, which lightningcss rejects as an
+     invalid pseudo-element selector and which fails the *build*, not just the style.
+     bg-dark-surface already did exactly that (fixed in 433f5de). The others are
+     clean today, but nothing about editing a color utility three hundred lines away
+     hints at the consequence, so the whole block reads tokens directly instead. */
+  ::-webkit-scrollbar-track {
+    background-color: theme('colors.dark-surface');
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: theme('colors.dark-border');
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: theme('colors.dark-text-secondary');
+  }
+}
+
+@layer components {
+  /* Tile base styles - clean, minimal design matching weather cards */
+  .tile {
+    /* Semi-transparent white background for glassy effect */
+    background: rgba(255, 255, 255, 0.05);
+    /* Responsive border radius - scales with viewport */
+    border-radius: clamp(1rem, 2.5vw, 3rem);
+    /* Smooth transitions */
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .tile:hover {
+    /* Subtle hover effect */
+    background: rgba(255, 255, 255, 0.08);
+  }
+  
+  /* Weather cards should not have hover effects */
+  .tile-weather {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: clamp(1rem, 2.5vw, 3rem);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .tile-weather:hover {
+    /* No hover effects for weather cards */
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  .tile-small {
+    @apply tile p-6;
+  }
+  
+  .tile-small-square {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: clamp(1rem, 2.5vw, 3rem);
+    padding: 1.5rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Square aspect ratio - but allow override when height-constrained */
+    aspect-ratio: 1;
+  }
+  
+  /* Override aspect-ratio when tile is height-constrained in flex column */
+  .tile-small-square.h-full {
+    aspect-ratio: auto;
+  }
+  
+  .tile-small-square:hover {
+    /* No hover effects for summary tiles */
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  .tile-large {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: clamp(1rem, 2.5vw, 3rem);
+    padding: 2rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .tile-large:hover {
+    /* No hover effects for large tiles (calendar, etc.) */
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  /* Calendar cards should not have hover effects */
+  .tile-calendar {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: clamp(1rem, 2.5vw, 3rem);
+    padding: 2rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .tile-calendar:hover {
+    /* No hover effects for calendar cards */
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  
+  /* Touch-friendly interactive elements */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px] flex items-center justify-center;
+    /* iOS-style touch feedback */
+    transition: all 0.1s ease-out;
+  }
+  
+  .touch-target:active {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  
+  /* Smooth transitions with iOS-style easing */
+  .transition-smooth {
+    @apply transition-all duration-300;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  /* Dot navigation indicator - Elegant and subtle */
+  .dot-nav {
+    @apply w-1 h-1 rounded-full transition-all duration-300;
+    background-color: rgba(255, 255, 255, 0.3);
+    /* Override touch-target min dimensions */
+    min-width: 16px !important;
+    min-height: 16px !important;
+    /* Very subtle, barely noticeable */
+  }
+  
+  .dot-nav.active {
+    background-color: rgba(255, 255, 255, 0.6);
+    /* Slightly more visible when active, but still subtle */
+  }
+  
+  /* Content buffer for navigation dots */
+  .content-buffer {
+    padding-bottom: 60px !important;
+  }
+  
+  /* Standard content boundary for all detail views */
+  /* This defines the standard margins that all screens should respect */
+  .content-boundary {
+    /* Responsive margins from screen edges (top, left, right) */
+    margin-top: clamp(1rem, 2vw, 2rem);
+    margin-left: clamp(1rem, 2vw, 2rem);
+    margin-right: clamp(1rem, 2vw, 2rem);
+    /* Bottom margin matches summary view spacing for dots at bottom */
+    margin-bottom: 60px;
+    /* Container fills remaining space after margins */
+    width: calc(100% - clamp(2rem, 4vw, 4rem));
+    height: calc(100% - clamp(1rem, 2vw, 2rem) - 60px);
+    box-sizing: border-box;
+  }
+
+  /* Button styles inspired by iOS */
+  .btn-primary {
+    @apply bg-dark-accent text-white rounded-2xl px-6 py-3 font-medium;
+    @apply hover:bg-blue-600 active:scale-95;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .btn-secondary {
+    @apply bg-dark-card text-dark-text border border-dark-border rounded-2xl px-6 py-3 font-medium;
+    @apply active:scale-95;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Not @apply hover:bg-dark-surface: bg-dark-surface doubles as an ancestor
+     selector below, which @apply would rewrite onto `.btn-secondary:hover`. */
+  .btn-secondary:hover {
+    background-color: theme('colors.dark-surface');
+  }
+  
+  /* Text styles */
+  .text-display {
+    @apply text-6xl font-light tracking-tight;
+    /* iOS-style text rendering */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  
+  .text-headline {
+    @apply text-4xl font-light tracking-tight;
+  }
+  
+  .text-title {
+    @apply text-2xl font-medium tracking-tight;
+  }
+  
+  .text-body {
+    @apply text-lg font-normal;
+  }
+  
+  .text-caption {
+    @apply text-sm text-dark-text-secondary;
+  }
+  
+  /* Loading animations */
+  .loading-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  
+  .loading-spin {
+    animation: spin 1s linear infinite;
+  }
+  
+  /* Fade animations */
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .fade-enter-from,
+  .fade-leave-to {
+    opacity: 0;
+  }
+  
+  /* Slide animations */
+  .slide-enter-active,
+  .slide-leave-active {
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .slide-enter-from {
+    transform: translateX(100%);
+  }
+  
+  .slide-leave-to {
+    transform: translateX(-100%);
+  }
+
+  /* Form input styles for management console - Dark Mode */
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  input[type="email"],
+  input[type="time"],
+  input[type="date"],
+  input[type="datetime-local"],
+  select,
+  textarea {
+    /* Not @apply bg-dark-bg: it doubles as an ancestor selector below, so @apply
+       emits a cartesian product of impossible selectors — `select input[type=number]`,
+       `textarea button`, and so on, one per element in this list. */
+    background-color: theme('colors.dark-bg');
+    @apply text-dark-text border-dark-border;
+    color: #f3f4f6 !important; /* Force light text for dark mode */
+  }
+  
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  input[type="password"]:focus,
+  input[type="email"]:focus,
+  input[type="time"]:focus,
+  input[type="date"]:focus,
+  input[type="datetime-local"]:focus,
+  select:focus,
+  textarea:focus {
+    /* Not @apply bg-dark-bg — see the non-:focus rule above. */
+    background-color: theme('colors.dark-bg');
+    @apply text-dark-text border-blue-500 ring-blue-500;
+    color: #f3f4f6 !important; /* Force light text on focus */
+  }
+  
+  /* Extra aggressive styling for number inputs */
+  input[type="number"] {
+    color: #f3f4f6 !important;
+    -webkit-text-fill-color: #f3f4f6 !important;
+  }
+  
+  input[type="number"]:focus {
+    color: #f3f4f6 !important;
+    -webkit-text-fill-color: #f3f4f6 !important;
+  }
+  
+  /* Target all inputs in management pages specifically */
+  .bg-dark-surface input[type="number"],
+  .bg-dark-bg input[type="number"] {
+    color: #f3f4f6 !important;
+    -webkit-text-fill-color: #f3f4f6 !important;
+  }
+  
+  .bg-dark-surface input[type="number"]:focus,
+  .bg-dark-bg input[type="number"]:focus {
+    color: #f3f4f6 !important;
+    -webkit-text-fill-color: #f3f4f6 !important;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* ============================================
+   PWA & Mobile Support
+   ============================================ */
+
+/* Safe area support for notched iPhones */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-area-left {
+  padding-left: env(safe-area-inset-left);
+}
+
+.safe-area-right {
+  padding-right: env(safe-area-inset-right);
+}
+
+.safe-area-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.safe-area-all {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Remove safe area padding on larger screens */
+@media (min-width: 1024px) {
+  .lg\:safe-area-x-0 {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* Full viewport height accounting for mobile browsers */
+.min-h-screen-safe {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Fixed viewport height - prevents content from pushing fixed elements */
+.h-screen-safe {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Content offset for fixed header - accounts for header height + safe area */
+.safe-area-top-offset {
+  /* Header height: ~45px (36px button + 8px padding + 1px border) + safe area */
+  padding-top: calc(45px + env(safe-area-inset-top, 0px));
+}
+
+/* Content top offset for manage layout - header height + safe area */
+.content-top-offset {
+  /* Header: py-1 (8px) + h-9 button (36px) + border (1px) = 45px + safe area */
+  padding-top: calc(45px + env(safe-area-inset-top, 0px));
+}
+
+/* Content bottom offset for manage layout - bottom bar + safe area */
+.content-bottom-offset {
+  /* Bottom bar: py-1 (8px) + 44px touch target = 52px + safe area */
+  padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Content bottom offset with recipe sub-tabs */
+.content-bottom-offset-with-subtabs {
+  /* Bottom bar (52px) + sub-tabs (44px) + safe area */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Recipe sub-tabs position - above bottom bar which has safe-area-bottom */
+.recipe-subtabs-position {
+  /* Position above bottom bar: 52px bar height + safe area */
+  bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+}
+
+
+/* Prevent iOS zoom on input focus */
+@media screen and (max-width: 768px) {
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="search"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+
+/* Improve touch scrolling */
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  overflow-y: auto;
+}
+
+/* Mobile-friendly buttons - ensure 44px minimum touch target on mobile */
+@media screen and (max-width: 768px) {
+  /* The global 44px touch floor, stated once. DO NOT "simplify" this away.
+   *
+   * `body button` is deliberate and load-bearing: it is the only selector that reaches
+   * buttons `Teleport to="body"` renders OUTSIDE the .bg-dark-bg wrapper — notably
+   * .event-panel-close in modules/calendar/calendar.module.css, which sets no
+   * min-height of its own. It had been shipping accidentally (emitted by
+   * `body { @apply bg-dark-bg }`) and was preserved on purpose in edf6c91.
+   *
+   * It used to be listed alongside `.bg-dark-surface button`, `.bg-dark-bg button` and
+   * `[class*="rounded-lg"] button`. Every button is a descendant of <body>, so those
+   * three matched a strict subset of what this one matches and were dropped as
+   * redundant. The rejected alternative — drop `body button` and give each teleported
+   * button its own min-height — spreads one policy across N call sites and silently
+   * fails for the next teleported button someone adds.
+   *
+   * Specificity note: this is (0,0,2), so a button carrying its own min-h-* utility
+   * (0,1,0) outranks it. That is unchanged by the collapse for every button in the app
+   * — verified against the rendered DOM, not just the stylesheet.
+   */
+  body button {
+    min-height: 44px;
+  }
+}

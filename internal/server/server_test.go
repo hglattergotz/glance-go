@@ -21,11 +21,11 @@ func TestPagesAndHealth(t *testing.T) {
 		code int
 		body string
 	}{
-		{path: "/", code: http.StatusOK, body: "Display placeholder"},
-		{path: "/index.html", code: http.StatusOK, body: "Display placeholder"},
-		{path: "/manage", code: http.StatusOK, body: "Management console placeholder"},
-		{path: "/manage/", code: http.StatusOK, body: "Management console placeholder"},
-		{path: "/manage/clock", code: http.StatusOK, body: "Management console placeholder"},
+		{path: "/", code: http.StatusOK, body: "<title>Glance</title>"},
+		{path: "/index.html", code: http.StatusOK, body: "<title>Glance</title>"},
+		{path: "/manage", code: http.StatusOK, body: "<title>Glance Management</title>"},
+		{path: "/manage/", code: http.StatusOK, body: "<title>Glance Management</title>"},
+		{path: "/manage/clock", code: http.StatusOK, body: "<title>Glance Management</title>"},
 		{path: "/missing", code: http.StatusNotFound},
 		{path: "/api/nope", code: http.StatusNotFound},
 	}
@@ -87,7 +87,7 @@ func TestServeAndStop(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "Display placeholder") {
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "<title>Glance</title>") || strings.Contains(string(body), "placeholder") {
 		t.Fatalf("display %d %s", resp.StatusCode, body)
 	}
 
@@ -97,7 +97,7 @@ func TestServeAndStop(t *testing.T) {
 	}
 	body, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "Management console placeholder") {
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "<title>Glance Management</title>") || strings.Contains(string(body), "placeholder") {
 		t.Fatalf("manage %d %s", resp.StatusCode, body)
 	}
 

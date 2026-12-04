@@ -1,11 +1,11 @@
 ---
 name: verify
-description: Re-run the glance-go unit tests, the data commands, and the healthcheck. Use after changing the CLI, the HTTP API, SQLite, config, backups, or /api/health.
+description: Re-run the glance-go unit tests, the embedded screens, the data commands, and the healthcheck. Use after changing the CLI, the HTTP API, SQLite, config, backups, the Vue screens, or /api/health.
 ---
 
 # Verify glance-go
 
-The unit tests cover CLI parsing, config reads and writes, the SQLite schema and migrations, recipe tags, backup and restore, geocode retry, the weather cache key, calendar token caching, and the HTTP routes. Re-run them from the repo root:
+The unit tests cover CLI parsing, config reads and writes, the SQLite schema and migrations, recipe tags, backup and restore, geocode retry, the weather cache key, calendar token caching, the HTTP routes, and the embedded Vue screens. Re-run them from the repo root:
 
 ```bash
 go test ./...
@@ -41,11 +41,22 @@ test "${ok}" -eq 1
 Success is exit 0 and a line `ok`. Because `glance.db` is present, that healthcheck also opens the file and runs `SELECT 1`. The log line names the address and the data directory. These should also answer:
 
 ```bash
-curl -fsS http://127.0.0.1:3012/ | grep -q "Display placeholder"
-curl -fsS http://127.0.0.1:3012/manage | grep -q "Management console placeholder"
+curl -fsS http://127.0.0.1:3012/ | grep -q "<title>Glance</title>"
+curl -fsS http://127.0.0.1:3012/manage | grep -q "<title>Glance Management</title>"
+curl -fsS http://127.0.0.1:3012/manage/clock | grep -q 'id="app"'
 curl -fsS http://127.0.0.1:3012/api/health | grep -q '"status":"ok"'
 curl -fsS http://127.0.0.1:3012/api/health | grep -q '"database":"ok"'
 ```
+
+`/` is the wall display and `/manage` is the console. Both are the Vite build of the Vue screens, not placeholders. The display bundle includes "No module assigned". The console bundle includes "Module Not Found" and "Settings saved successfully". Calendar week and day grids receive `weekStartDay` (`start-week-on-sunday`) and the clock `timeFormat` (`twelve-hour`). Each page polls `GET /api/config` from one shared timer, using `display.autoRefreshInterval` or 5000 ms.
+
+The screen source is `web/ui`. Node is only needed to rebuild it. After a UI change:
+
+```bash
+cd web/ui && npm ci && npm run build
+```
+
+That writes `web/dist`, which `go test` and the binary embed. Then run `go test ./...` again.
 
 `/api/health` is HTTP 503 with `checks.database` `error` when the database cannot be opened. `status` is `degraded` in that case, so the healthcheck fails.
 

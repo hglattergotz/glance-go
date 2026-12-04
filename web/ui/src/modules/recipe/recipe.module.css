@@ -1,0 +1,165 @@
+/**
+ * Recipe Module Styles
+ * 
+ * Self-contained CSS for the Recipe module.
+ * Uses 25/75 split layout matching the weather module pattern.
+ * 
+ * Import in components:
+ * <style scoped>
+ * @import './recipe.module.css';
+ * </style>
+ */
+
+/* ============================================
+   CSS Custom Properties (Colors)
+   ============================================ */
+:root {
+  --color-text: white;
+  --color-text-secondary: rgba(255, 255, 255, 0.7);
+  --color-text-tertiary: rgba(255, 255, 255, 0.5);
+  --color-card: rgba(255, 255, 255, 0.05);
+  --color-card-hover: rgba(255, 255, 255, 0.08);
+  --color-card-highlighted: rgba(255, 255, 255, 0.1);
+  --color-border: rgba(255, 255, 255, 0.1);
+}
+
+/* ============================================
+   Recipe Detail View - 30/70 Split Layout
+   ============================================ */
+
+/* Note: .content-boundary handles the height and margins
+   Do NOT override height here as it breaks bottom boundary */
+.recipe-detail-container {
+  display: flex;
+  gap: clamp(1rem, 2vw, 2rem);
+  overflow: hidden;
+  border-radius: clamp(0.75rem, 1.5vw, 1.25rem);
+  /* Padding matches GlanceCard relaxed variant */
+  padding: clamp(1rem, 2vw, 1.5rem);
+  /* Card background for dark mode */
+  background: var(--color-card, rgba(255, 255, 255, 0.05));
+}
+
+/* Left Column - 30% width */
+.recipe-left-column {
+  width: 30%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Navigation area - contains alphabet and tags side by side */
+.recipe-nav-area {
+  flex: 1;
+  display: flex;
+  gap: clamp(0.5rem, 1vw, 0.75rem);
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Alphabet section - narrow strip on far left */
+.alphabet-section {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Tags section - fills remaining left column width */
+.tags-section {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Right Column - 70% width */
+.recipe-right-column {
+  width: 70%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Recipe list section - fills remaining right column height */
+.recipe-list-section {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ============================================
+   Recipe Viewer Overlay
+   ============================================ */
+
+.recipe-viewer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 10, 0.98);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 2vw, 2rem);
+}
+
+
+/* ============================================
+   Tag Swipe Actions (Mobile Management)
+   ============================================ */
+
+.tag-swipe-container {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.tag-swipe-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--dark-bg, #111827);
+  border-bottom: 1px solid var(--dark-border, #374151);
+  transition: transform 0.15s ease-out;
+  position: relative;
+  z-index: 1;
+}
+
+.tag-swipe-actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  z-index: 0;
+}
+
+.tag-action-btn {
+  width: 48px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  color: white;
+}
+
+.tag-action-edit {
+  background: #3b82f6;
+}
+
+.tag-action-delete {
+  background: #ef4444;
+}
+
+.tag-action-btn:active {
+  opacity: 0.8;
+}

@@ -1,0 +1,225 @@
+/**
+ * Weather Module Styles
+ * 
+ * Self-contained CSS for the Weather module.
+ * Uses Google Weather API for weather data.
+ * 
+ * This file contains styles specific to:
+ * - WeatherTile.vue (dashboard tile)
+ * - WeatherDetail.vue (full-screen weather view with 25/75 split layout)
+ * 
+ * Import in components:
+ * <style scoped>
+ * @import './weather.module.css';
+ * </style>
+ */
+
+/* ============================================
+   CSS Custom Properties (Colors)
+   ============================================ */
+:root {
+  --color-text: white;
+  --color-text-secondary: rgba(255, 255, 255, 0.7);
+  --color-bg-card: rgba(255, 255, 255, 0.05);
+  --color-bg-card-active: rgba(255, 255, 255, 0.1);
+  --color-border: rgba(255, 255, 255, 0.1);
+}
+
+/* ============================================
+   Weather Tile View - Dashboard
+   ============================================ */
+
+/* Responsive text sizes using viewport units for better scaling on high-res displays */
+.weather-temp {
+  font-size: clamp(3rem, 8vw, 12rem);
+  line-height: 1;
+}
+
+.weather-icon {
+  font-size: clamp(3rem, 8vw, 12rem);
+  line-height: 1;
+}
+
+.weather-hilo {
+  font-size: clamp(1rem, 2.5vw, 3rem);
+  line-height: 1.2;
+}
+
+.weather-location {
+  font-size: clamp(1rem, 2.5vw, 3rem);
+  line-height: 1.2;
+}
+
+/* Tappable tile styles - visual feedback for navigation */
+.weather-tile-tappable {
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.weather-tile-tappable:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.weather-tile-tappable:active {
+  background: rgba(255, 255, 255, 0.12);
+  transform: scale(0.98);
+}
+
+/* ============================================
+   Weather Detail View - Full Screen
+   New 25/75 split layout
+   ============================================ */
+
+/* Main container - inherits size from .content-boundary */
+.weather-detail-container {
+  display: flex;
+  flex-direction: column;
+  /* Do NOT set width/height here - let .content-boundary control sizing */
+}
+
+/* Weather layout - horizontal split */
+.weather-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: clamp(1rem, 2vw, 2rem);
+}
+
+/* Left Column - 25% width */
+.weather-left-column {
+  width: 25%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 1.5vw, 1rem);
+  min-height: 0;
+}
+
+/* Location header */
+.weather-location-header {
+  padding: clamp(0.5rem, 1vw, 0.75rem) 0;
+}
+
+.weather-location-name {
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  font-weight: 500;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.weather-location-state {
+  font-size: clamp(0.875rem, 1.5vw, 1.25rem);
+  color: var(--color-text-secondary);
+}
+
+/* Forecast days list */
+.weather-forecast-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 1vw, 0.75rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  /* Hide scrollbar but keep scrollable */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.weather-forecast-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Right Column - 75% width */
+.weather-right-column {
+  width: 75%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 1.5vw, 1rem);
+  min-height: 0;
+}
+
+/* Conditions Section */
+.weather-conditions-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 1vw, 0.75rem);
+  min-height: 0;
+}
+
+.weather-conditions-title {
+  font-size: clamp(0.875rem, 1.5vw, 1.25rem);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.weather-conditions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(clamp(100px, 15vw, 150px), 1fr));
+  gap: clamp(0.5rem, 1vw, 0.75rem);
+  flex: 1;
+}
+
+/* ============================================
+   Legacy Styles (for backwards compatibility)
+   These may be removed in future updates
+   ============================================ */
+
+/* Header text */
+.weather-detail-header {
+  font-size: clamp(2rem, 4vw, 4rem);
+}
+
+/* Section headers */
+.weather-detail-section-header {
+  font-size: clamp(1.5rem, 3vw, 3rem);
+}
+
+/* Current temperature - large display */
+.weather-detail-temp {
+  font-size: clamp(6rem, 12vw, 9rem);
+  line-height: 1;
+}
+
+/* Weather icon - large display */
+.weather-detail-icon {
+  font-size: clamp(5rem, 10vw, 8rem);
+  line-height: 1;
+}
+
+/* Description text */
+.weather-detail-description {
+  font-size: clamp(1rem, 2vw, 2rem);
+}
+
+/* Secondary text */
+.weather-detail-secondary {
+  font-size: clamp(0.875rem, 1.5vw, 1.5rem);
+}
+
+/* Hourly forecast items */
+.weather-detail-hourly-icon {
+  font-size: clamp(4rem, 8vw, 8rem);
+}
+
+.weather-detail-hourly-temp {
+  font-size: clamp(1rem, 2vw, 2rem);
+}
+
+.weather-detail-hourly-desc {
+  font-size: clamp(1rem, 2vw, 2rem);
+}
+
+/* Forecast day items */
+.weather-detail-forecast-icon {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.weather-detail-forecast-date {
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+
+.weather-detail-forecast-temp {
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}

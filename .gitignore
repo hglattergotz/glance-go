@@ -4,3 +4,4 @@
 /build/
 *.exe
 .DS_Store
+web/ui/node_modules/
