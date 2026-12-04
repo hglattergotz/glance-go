@@ -9,10 +9,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hglattergotz/glance-go/internal/api"
 )
 
 func TestPagesAndHealth(t *testing.T) {
-	h := NewHandler()
+	app := openTestApp(t)
+	h := NewHandler(app)
 	cases := []struct {
 		path string
 		code int
@@ -41,8 +44,11 @@ func TestPagesAndHealth(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) || !strings.Contains(rec.Body.String(), `"database":"ok"`) {
 		t.Fatalf("health %d %s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("X-Glance-Environment") == "" {
+		t.Fatal("missing environment header")
 	}
 
 	rec = httptest.NewRecorder()
@@ -53,13 +59,14 @@ func TestPagesAndHealth(t *testing.T) {
 }
 
 func TestServeAndStop(t *testing.T) {
+	app := openTestApp(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, ln) }()
+	go func() { done <- Serve(ctx, ln, app) }()
 
 	base := "http://" + ln.Addr().String()
 	var body []byte
@@ -100,7 +107,7 @@ func TestServeAndStop(t *testing.T) {
 	}
 	body, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"status":"ok"`) {
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"status":"ok"`) || !strings.Contains(string(body), `"database":"ok"`) {
 		t.Fatalf("health %d %s", resp.StatusCode, body)
 	}
 
@@ -113,6 +120,16 @@ func TestServeAndStop(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("server did not stop")
 	}
+}
+
+func openTestApp(t *testing.T) *api.App {
+	t.Helper()
+	app, err := api.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Close() })
+	return app
 }
 
 func TestRunRejectsEmptyDataDir(t *testing.T) {

@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/hglattergotz/glance-go/internal/health"
+	"github.com/hglattergotz/glance-go/internal/lockfile"
 	"github.com/hglattergotz/glance-go/internal/version"
 )
 
@@ -68,19 +71,19 @@ func TestCommandHelp(t *testing.T) {
 		{[]string{"serve", "--help"}, []string{"--addr", "--data-dir", "/manage", "/api/health"}, "Not implemented yet."},
 		{[]string{"healthcheck", "-h"}, []string{"--url", "--timeout", `"ok"`}, "Not implemented yet."},
 		{[]string{"version", "--help"}, []string{"glance version", "--data-dir"}, "Not implemented yet."},
-		{[]string{"backup", "--help"}, []string{"--data-dir", "manual-", "Not implemented yet."}, ""},
-		{[]string{"restore", "--help"}, []string{"--from", "--data-dir", "Not implemented yet."}, ""},
-		{[]string{"db", "check", "--help"}, []string{"glance.db", "--data-dir", "Not implemented yet."}, ""},
-		{[]string{"geocode", "retry", "--help"}, []string{"--limit", "--data-dir", "Not implemented yet."}, ""},
+		{[]string{"backup", "--help"}, []string{"--data-dir", "manual-"}, "Not implemented yet."},
+		{[]string{"restore", "--help"}, []string{"--from", "--data-dir", "glance.lock"}, "Not implemented yet."},
+		{[]string{"db", "check", "--help"}, []string{"glance.db", "--data-dir", "integrity_check"}, "Not implemented yet."},
+		{[]string{"geocode", "retry", "--help"}, []string{"--limit", "--data-dir", "pending"}, "Not implemented yet."},
 		{[]string{"thumbnails", "rebuild", "--help"}, []string{"--data-dir", ".thumbnails", "Not implemented yet."}, ""},
-		{[]string{"config", "validate", "--help"}, []string{"config.json", "--data-dir", "Not implemented yet."}, ""},
+		{[]string{"config", "validate", "--help"}, []string{"config.json", "--data-dir"}, "Not implemented yet."},
 		{[]string{"db", "--help"}, []string{"check"}, "Not implemented yet."},
 		{[]string{"geocode", "--help"}, []string{"retry"}, ""},
 		{[]string{"thumbnails", "--help"}, []string{"rebuild"}, ""},
 		{[]string{"config", "--help"}, []string{"validate"}, ""},
 		{[]string{"help", "serve"}, []string{"--addr"}, ""},
 		{[]string{"help", "db", "check"}, []string{"glance.db"}, ""},
-		{[]string{"--help", "backup"}, []string{"Not implemented yet."}, ""},
+		{[]string{"--help", "backup"}, []string{"manual-"}, "Not implemented yet."},
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
@@ -293,14 +296,8 @@ func TestUsageExitCode(t *testing.T) {
 
 func TestNotImplemented(t *testing.T) {
 	cases := [][]string{
-		{"backup"},
-		{"restore", "--from", "manual.db"},
-		{"db", "check"},
-		{"geocode", "retry"},
-		{"geocode", "retry", "--limit", "3"},
 		{"thumbnails", "rebuild"},
-		{"config", "validate"},
-		{"--data-dir", t.TempDir(), "backup"},
+		{"--data-dir", t.TempDir(), "thumbnails", "rebuild"},
 	}
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -359,6 +356,61 @@ func TestHealthcheckCommand(t *testing.T) {
 	code, _, stderr = runCLI([]string{"healthcheck", "--url", "http://127.0.0.1:1/api/health", "--timeout", "250ms"}, nil)
 	if code != 1 || !strings.Contains(stderr, "healthcheck:") {
 		t.Fatalf("exit %d stderr %s", code, stderr)
+	}
+}
+
+func TestDataCommands(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := runCLI([]string{"--data-dir", dir, "backup"}, nil)
+	if code != 0 || !strings.Contains(stdout, "manual-") {
+		t.Fatalf("backup exit %d stdout %q stderr %s", code, stdout, stderr)
+	}
+	code, stdout, stderr = runCLI([]string{"--data-dir", dir, "db", "check"}, nil)
+	if code != 0 || stdout != "ok\n" {
+		t.Fatalf("db check exit %d stdout %q stderr %s", code, stdout, stderr)
+	}
+	code, _, stderr = runCLI([]string{"--data-dir", dir, "config", "validate"}, nil)
+	if code != 1 || !strings.Contains(stderr, "config validate") {
+		t.Fatalf("missing config exit %d stderr %s", code, stderr)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte("{\n  \"google\": {\"apiKey\": \"\"}\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr = runCLI([]string{"--data-dir", dir, "config", "validate"}, nil)
+	if code != 0 || stdout != "ok\n" {
+		t.Fatalf("validate exit %d stdout %q stderr %s", code, stdout, stderr)
+	}
+	code, stdout, stderr = runCLI([]string{"--data-dir", dir, "geocode", "retry", "--limit", "1"}, nil)
+	if code != 0 || stdout != "skipped\n" {
+		t.Fatalf("geocode exit %d stdout %q stderr %s", code, stdout, stderr)
+	}
+
+	lock, err := lockfile.Acquire(filepath.Join(dir, "glance.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := filepath.Join(dir, "backups")
+	matches, _ := filepath.Glob(filepath.Join(from, "manual-*.db"))
+	if len(matches) == 0 {
+		t.Fatal("no manual backup")
+	}
+	code, _, stderr = runCLI([]string{"--data-dir", dir, "restore", "--from", matches[0]}, nil)
+	if code != 1 || !strings.Contains(stderr, "server is running") {
+		t.Fatalf("restore exit %d stderr %s", code, stderr)
+	}
+	_ = lock.Close()
+}
+
+func TestHealthcheckOpensDatabaseWhenPresent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(health.ServeHTTP))
+	t.Cleanup(srv.Close)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "glance.db"), []byte("not a database"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runCLI([]string{"--data-dir", dir, "healthcheck", "--url", srv.URL}, nil)
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "database") {
+		t.Fatalf("exit %d stdout %q stderr %s", code, stdout, stderr)
 	}
 }
 

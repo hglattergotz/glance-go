@@ -11,32 +11,45 @@ import (
 	"time"
 )
 
-// DatabaseCheck is the checks.database value until the SQLite open lands.
-// The process is up, and the body still carries status ok, which is what
-// `glance healthcheck` and the image HEALTHCHECK require.
-const DatabaseCheck = "not_implemented"
-
-// ServeHTTP answers GET /api/health.
-func ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// Write answers GET /api/health.
+// databaseOK false is HTTP 503 with status degraded. The body always has checks.database.
+func Write(w http.ResponseWriter, r *http.Request, databaseOK bool, environment string) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	body, err := json.Marshal(map[string]any{
-		"status":    "ok",
+	status := "ok"
+	code := http.StatusOK
+	check := "ok"
+	if !databaseOK {
+		status = "degraded"
+		code = http.StatusServiceUnavailable
+		check = "error"
+	}
+	body := map[string]any{
+		"status":    status,
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 		"checks": map[string]string{
-			"database": DatabaseCheck,
+			"database": check,
 		},
-	})
+	}
+	if environment != "" {
+		body["environment"] = environment
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(append(body, '\n'))
+	w.WriteHeader(code)
+	_, _ = w.Write(append(payload, '\n'))
+}
+
+// ServeHTTP reports a healthy database. Callers that have a database use Write.
+func ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	Write(w, r, true, "")
 }
 
 // Probe GETs rawURL and returns nil only when the response is HTTP 200 and

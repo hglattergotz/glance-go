@@ -5,3 +5,4 @@
 /build
 /glance
 *.md
+config.example.json

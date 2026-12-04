@@ -2,7 +2,7 @@
 
 Go rewrite of [glance](https://github.com/hglattergotz/glance): one binary serves the wall display at `/` and the management console at `/manage`, and it is the operator CLI.
 
-This tree is the scaffold. `serve`, `healthcheck`, and `version` run. `backup`, `restore`, `db check`, `geocode retry`, `thumbnails rebuild`, and `config validate` parse their flags and exit with `not implemented`. The pages are a static placeholder embedded in the binary. The API is not ported yet.
+`serve` opens `glance.db`, answers the JSON API under `/api`, and runs the nightly backup and geocode retry jobs. The pages at `/` and `/manage` are still a static placeholder. `thumbnails rebuild`, slideshow upload, and recipe import are not implemented yet.
 
 ```bash
 go test ./...

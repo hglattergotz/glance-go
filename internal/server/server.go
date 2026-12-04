@@ -10,15 +10,18 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/hglattergotz/glance-go/internal/health"
+	"github.com/hglattergotz/glance-go/internal/api"
+	"github.com/hglattergotz/glance-go/internal/lockfile"
 	"github.com/hglattergotz/glance-go/web"
 )
 
 // Run listens on addr until ctx is cancelled. dataDir must be non-empty.
-// The database is not opened yet.
+// The database is opened, the nightly backup and geocode retry jobs start,
+// and an exclusive lock is held so restore can see that a server is running.
 func Run(ctx context.Context, addr, dataDir string) error {
 	if strings.TrimSpace(addr) == "" {
 		return errors.New("addr is required")
@@ -26,17 +29,30 @@ func Run(ctx context.Context, addr, dataDir string) error {
 	if strings.TrimSpace(dataDir) == "" {
 		return errors.New("data dir is required")
 	}
+	app, err := api.Open(dataDir)
+	if err != nil {
+		return err
+	}
+	defer app.Close()
+	lock, err := lockfile.Acquire(filepath.Join(dataDir, "glance.lock"))
+	if err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
+	defer lock.Close()
+	jobCtx, cancelJobs := context.WithCancel(ctx)
+	defer cancelJobs()
+	app.StartJobs(jobCtx)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", addr, err)
 	}
-	return Serve(ctx, ln)
+	return Serve(ctx, ln, app)
 }
 
 // Serve accepts on ln until ctx is cancelled, then shuts the server down.
-func Serve(ctx context.Context, ln net.Listener) error {
+func Serve(ctx context.Context, ln net.Listener, app *api.App) error {
 	srv := &http.Server{
-		Handler:           NewHandler(),
+		Handler:           NewHandler(app),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	errc := make(chan error, 1)
@@ -58,22 +74,33 @@ func Serve(ctx context.Context, ln net.Listener) error {
 	}
 }
 
-// NewHandler serves the placeholder frontend and GET /api/health.
-func NewHandler() http.Handler {
+// NewHandler serves the placeholder frontend and the API.
+func NewHandler(app *api.App) http.Handler {
 	sub, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		panic(err)
 	}
-	return &handler{files: sub}
+	env := "production"
+	if app != nil && app.Env != "" {
+		env = app.Env
+	}
+	return &handler{files: sub, app: app, env: env}
 }
 
 type handler struct {
 	files fs.FS
+	app   *api.App
+	env   string
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/api/health" {
-		health.ServeHTTP(w, r)
+	w.Header().Set("X-Glance-Environment", h.env)
+	if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+		if h.app == nil {
+			http.Error(w, "server is not ready", http.StatusServiceUnavailable)
+			return
+		}
+		h.app.ServeHTTP(w, r)
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {

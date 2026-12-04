@@ -31,7 +31,7 @@ func TestServeHTTPOK(t *testing.T) {
 	if body.Status != "ok" {
 		t.Fatalf("status field %q", body.Status)
 	}
-	if body.Checks["database"] != DatabaseCheck {
+	if body.Checks["database"] != "ok" {
 		t.Fatalf("checks %+v", body.Checks)
 	}
 	if _, err := time.Parse(time.RFC3339, body.Timestamp); err != nil {

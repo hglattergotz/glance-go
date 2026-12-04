@@ -8,13 +8,20 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/hglattergotz/glance-go/internal/appdb"
+	"github.com/hglattergotz/glance-go/internal/backup"
+	"github.com/hglattergotz/glance-go/internal/configstore"
+	"github.com/hglattergotz/glance-go/internal/geocode"
 	"github.com/hglattergotz/glance-go/internal/health"
+	"github.com/hglattergotz/glance-go/internal/jsonx"
 	"github.com/hglattergotz/glance-go/internal/server"
 	"github.com/hglattergotz/glance-go/internal/version"
 )
@@ -107,11 +114,21 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) er
 	case "serve":
 		return runServe(inv, stderr)
 	case "healthcheck":
-		return runHealth(inv, stdout)
+		return runHealth(inv, stdout, getenv)
 	case "version":
 		fmt.Fprintf(stdout, "glance %s\n", version.String())
 		return nil
-	case "backup", "restore", "db check", "geocode retry", "thumbnails rebuild", "config validate":
+	case "backup":
+		return runBackup(inv, stdout, getenv)
+	case "restore":
+		return runRestore(inv, stdout, getenv)
+	case "db check":
+		return runDBCheck(inv, stdout, getenv)
+	case "geocode retry":
+		return runGeocode(inv, stdout, getenv)
+	case "config validate":
+		return runConfigValidate(inv, stdout)
+	case "thumbnails rebuild":
 		return &NotImplementedError{Command: inv.name}
 	default:
 		return usagef("unknown command %q\nRun 'glance --help' for the command list.", inv.name)
@@ -125,11 +142,111 @@ func runServe(inv *invocation, stderr io.Writer) error {
 	return server.Run(ctx, inv.addr, inv.dataDir)
 }
 
-func runHealth(inv *invocation, stdout io.Writer) error {
+func runHealth(inv *invocation, stdout io.Writer, getenv func(string) string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), inv.timeout)
 	defer cancel()
 	if err := health.Probe(ctx, inv.url); err != nil {
 		return err
+	}
+	path := databasePath(inv, getenv)
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			fmt.Fprintln(stdout, "ok")
+			return nil
+		}
+		return fmt.Errorf("healthcheck: database: %w", err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("healthcheck: database: %s is a directory", path)
+	}
+	if err := appdb.PingFile(path); err != nil {
+		return fmt.Errorf("healthcheck: database: %w", err)
+	}
+	fmt.Fprintln(stdout, "ok")
+	return nil
+}
+
+func databasePath(inv *invocation, getenv func(string) string) string {
+	if path := strings.TrimSpace(getenv("DATABASE_PATH")); path != "" {
+		return path
+	}
+	return filepath.Join(inv.dataDir, "glance.db")
+}
+
+func runBackup(inv *invocation, stdout io.Writer, getenv func(string) string) error {
+	path := databasePath(inv, getenv)
+	db, err := appdb.Open(path)
+	if err != nil {
+		return fmt.Errorf("backup: %w", err)
+	}
+	defer db.Close()
+	dir := filepath.Join(filepath.Dir(path), "backups")
+	result := backup.Run(db, dir, time.Now().In(backup.Zone), backup.RetentionDays, true)
+	if !result.Success {
+		return fmt.Errorf("backup: %s", result.Error)
+	}
+	fmt.Fprintln(stdout, result.Path)
+	return nil
+}
+
+func runRestore(inv *invocation, stdout io.Writer, getenv func(string) string) error {
+	if err := backup.Restore(inv.dataDir, databasePath(inv, getenv), inv.from); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "ok")
+	return nil
+}
+
+func runDBCheck(inv *invocation, stdout io.Writer, getenv func(string) string) error {
+	path := databasePath(inv, getenv)
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("db check: %w", err)
+	}
+	db, err := appdb.Open(path)
+	if err != nil {
+		return fmt.Errorf("db check: %w", err)
+	}
+	defer db.Close()
+	var result string
+	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+		return fmt.Errorf("db check: %w", err)
+	}
+	if result != "ok" {
+		return fmt.Errorf("db check: %s", result)
+	}
+	fmt.Fprintln(stdout, "ok")
+	return nil
+}
+
+func runGeocode(inv *invocation, stdout io.Writer, getenv func(string) string) error {
+	db, err := appdb.Open(databasePath(inv, getenv))
+	if err != nil {
+		return fmt.Errorf("geocode retry: %w", err)
+	}
+	defer db.Close()
+	store := configstore.Open(filepath.Join(inv.dataDir, "config.json"), "")
+	key := ""
+	if cfg, err := store.Load(); err == nil {
+		key, _ = cfg.Get("google").Get("apiKey").String()
+	}
+	stats := geocode.Retry(context.Background(), db, key, &http.Client{Timeout: 30 * time.Second}, inv.limit, 200*time.Millisecond)
+	if stats.Skipped {
+		fmt.Fprintln(stdout, "skipped")
+		return nil
+	}
+	fmt.Fprintf(stdout, "processed %d succeeded %d failed %d\n", stats.Processed, stats.Succeeded, stats.Failed)
+	return nil
+}
+
+func runConfigValidate(inv *invocation, stdout io.Writer) error {
+	path := filepath.Join(inv.dataDir, "config.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("config validate: %w", err)
+	}
+	if _, err := jsonx.Parse(data); err != nil {
+		return fmt.Errorf("config validate: %w", err)
 	}
 	fmt.Fprintln(stdout, "ok")
 	return nil
@@ -389,10 +506,11 @@ func commandHelp(name string) string {
   glance serve [flags]
 
 Start the HTTP server. It serves the embedded frontend at / and /manage
-and answers GET /api/health.
+and the JSON API under /api.
 
-The database is not opened yet. /api/health reports status ok so this
-process can be probed; checks.database is not_implemented until SQLite lands.
+The server opens glance.db, holds data/glance.lock, and runs the nightly
+backup and the geocode retry job. GET /api/health runs SELECT 1.
+checks.database is "ok" or the response is HTTP 503.
 
 --addr defaults to 127.0.0.1:3012. $GLANCE_ADDR wins when set; otherwise
 $HOST and $PORT are used when either is set (unset host is 127.0.0.1,
@@ -408,10 +526,12 @@ Flags:
   glance healthcheck [flags]
 
 GET /api/health and exit 0 only when the response is HTTP 200 and the
-JSON status is "ok". Prints ok on success.
+JSON status is "ok". When glance.db is present under the data directory
+(or $DATABASE_PATH), the command also opens that file and runs SELECT 1.
+Prints ok on success.
 
 --url defaults to http://127.0.0.1:$PORT/api/health, and to port 3012
-when PORT is unset. The probe does not read the data directory.
+when PORT is unset.
 
 Flags:
   --url URL            Endpoint to probe
@@ -434,7 +554,8 @@ Flags:
   glance backup [flags]
 
 Write an on-demand SQLite backup to <data-dir>/backups/manual-<timestamp>.db.
-That name sits outside the nightly prune pattern. Not implemented yet.
+That name sits outside the nightly prune pattern. The snapshot includes
+rows that are still in the WAL. Prints the backup path.
 
 Flags:
   --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
@@ -444,9 +565,9 @@ Flags:
 		return `Usage:
   glance restore --from PATH [flags]
 
-Restore <data-dir>/glance.db from --from. The WAL has to stay consistent,
-and a restore must refuse to run while a server has the database open.
-Not implemented yet.
+Restore <data-dir>/glance.db from --from. Refuses while a server holds
+glance.lock. Removes glance.db-wal and glance.db-shm so they cannot
+replay onto the restored file.
 
 Flags:
   --from PATH      Backup file to restore (required)
@@ -457,7 +578,8 @@ Flags:
 		return `Usage:
   glance db check [flags]
 
-Open <data-dir>/glance.db and run an integrity check. Not implemented yet.
+Open glance.db and run PRAGMA integrity_check. Prints ok when the
+result is ok. $DATABASE_PATH overrides the file.
 
 Flags:
   --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
@@ -468,7 +590,9 @@ Flags:
   glance geocode retry [flags]
 
 Retry photos whose geocode_status is pending or failed and that have
-coordinates. Not implemented yet.
+coordinates. Prints skipped when google.apiKey is not set. A failed
+lookup leaves the photo failed. ZERO_RESULTS is stored as success
+with an empty place.
 
 Flags:
   --limit N        Maximum photos this run retries (default 50)
@@ -490,7 +614,7 @@ Flags:
 		return `Usage:
   glance config validate [flags]
 
-Read <data-dir>/config.json and report whether it parses. Not implemented yet.
+Read <data-dir>/config.json and exit 0 when it is JSON. Prints ok.
 
 Flags:
   --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
