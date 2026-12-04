@@ -1,0 +1,73 @@
+{
+  "ocr": "OCR PAGE",
+  "detection": "{\"recipes\":[{\"title\":\"Pancakes\",\"description\":\"Fluffy\"}]}",
+  "recipe": "{\"title\":\"Pancakes\",\"ingredients\":[{\"item\":\"flour\",\"amount\":\"1\",\"unit\":\"cup\"}],\"instructions\":[\"Mix\"],\"suggestedTags\":[\"breakfast\"],\"detectedLanguage\":\"en\",\"timing\":{\"prepTimeMinutes\":10,\"cookTimeMinutes\":5,\"totalTimeMinutes\":15,\"timingSource\":\"explicit\",\"timingNotes\":\"Sunday\"},\"servings\":\"4 servings\",\"equipment\":[\"whisk\"],\"notes\":[\"Serve warm\"]}",
+  "current": {
+    "currentTime": "2026-08-09T18:00:00Z",
+    "timeZone": {"id": "America/New_York"},
+    "isDaytime": true,
+    "temperature": {"degrees": 72},
+    "feelsLikeTemperature": {"degrees": 74},
+    "relativeHumidity": 40,
+    "dewPoint": {"degrees": 50},
+    "uvIndex": 3,
+    "wind": {"speed": {"value": 8}, "direction": {"cardinal": "SW", "degrees": 225}},
+    "precipitation": {"probability": {"percent": 20, "type": "RAIN"}},
+    "cloudCover": 10,
+    "visibility": {"distance": 10},
+    "weatherCondition": {
+      "description": {"text": "Clear"},
+      "type": "CLEAR",
+      "iconBaseUri": "https://example.test/clear"
+    }
+  },
+  "hourly": {
+    "forecastHours": [{
+      "interval": {"startTime": "2026-08-09T18:00:00Z"},
+      "isDaytime": true,
+      "temperature": {"degrees": 72},
+      "feelsLikeTemperature": {"degrees": 74},
+      "relativeHumidity": 40,
+      "uvIndex": 3,
+      "wind": {"speed": {"value": 8}, "direction": {"cardinal": "SW", "degrees": 225}},
+      "precipitation": {"probability": {"percent": 20, "type": "RAIN"}},
+      "weatherCondition": {
+        "description": {"text": "Clear"},
+        "type": "CLEAR",
+        "iconBaseUri": "https://example.test/clear"
+      }
+    }]
+  },
+  "daily": {
+    "forecastDays": [{
+      "displayDate": {"year": 2026, "month": 8, "day": 9},
+      "maxTemperature": {"degrees": 78},
+      "minTemperature": {"degrees": 60},
+      "daytimeForecast": {
+        "uvIndex": 6,
+        "precipitation": {"probability": {"percent": 30, "type": "RAIN"}},
+        "wind": {"speed": {"value": 9}, "direction": {"cardinal": "SW"}},
+        "weatherCondition": {
+          "description": {"text": "Sunny"},
+          "type": "CLEAR",
+          "iconBaseUri": "https://example.test/clear"
+        }
+      },
+      "sunEvents": {"sunriseTime": "2026-08-09T10:30:00Z", "sunsetTime": "2026-08-10T00:15:00Z"},
+      "moonEvents": {"moonPhase": "WAXING_GIBBOUS"}
+    }]
+  },
+  "geocodeOK": {
+    "status": "OK",
+    "results": [{
+      "formatted_address": "Asheville, NC, USA",
+      "address_components": [
+        {"long_name": "Asheville", "short_name": "Asheville", "types": ["locality"]},
+        {"long_name": "North Carolina", "short_name": "NC", "types": ["administrative_area_level_1"]},
+        {"long_name": "United States", "short_name": "US", "types": ["country"]}
+      ],
+      "geometry": {"location": {"lat": 35.6, "lng": -82.5}}
+    }]
+  },
+  "geocodeZero": {"status": "ZERO_RESULTS", "results": []}
+}

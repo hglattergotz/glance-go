@@ -1,0 +1,1346 @@
+{
+  "seed": {
+    "google": {
+      "apiKey": "g-test"
+    },
+    "openai": {
+      "apiKey": "sk-test",
+      "model": "gpt-test"
+    },
+    "modules": {
+      "clock": {
+        "timeFormat": "24h"
+      },
+      "calendar": {
+        "weekStartDay": "monday",
+        "showAllDayEvents": true
+      },
+      "weather": {
+        "units": "imperial",
+        "location": {
+          "latitude": 35.6,
+          "longitude": -82.5,
+          "city": "Asheville",
+          "state": "NC",
+          "country": "US"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "health",
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "response": {
+        "status": "ok",
+        "timestamp": "2026-12-04T18:05:48.157Z",
+        "checks": {
+          "database": "ok"
+        }
+      }
+    },
+    {
+      "id": "photos-refresh",
+      "method": "GET",
+      "path": "/api/photos/refresh-stream",
+      "status": 200,
+      "response": {
+        "message": "Photos module not implemented",
+        "status": "disabled",
+        "data": []
+      }
+    },
+    {
+      "id": "missing-route",
+      "method": "GET",
+      "path": "/api/not-a-route",
+      "status": 404,
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/not-a-route",
+        "statusCode": 404,
+        "statusMessage": "API endpoint not found: /api/not-a-route",
+        "message": "API endpoint not found: /api/not-a-route",
+        "data": {
+          "path": "/api/not-a-route",
+          "message": "This endpoint is not implemented in the Glance application"
+        }
+      }
+    },
+    {
+      "id": "config",
+      "method": "GET",
+      "path": "/api/config",
+      "status": 200,
+      "response": {
+        "google": {
+          "apiKey": "g-test"
+        },
+        "openai": {
+          "apiKey": "sk-test",
+          "model": "gpt-test"
+        },
+        "modules": {
+          "clock": {
+            "timeFormat": "24h"
+          },
+          "calendar": {
+            "weekStartDay": "monday",
+            "showAllDayEvents": true
+          },
+          "weather": {
+            "units": "imperial",
+            "location": {
+              "latitude": 35.6,
+              "longitude": -82.5,
+              "city": "Asheville",
+              "state": "NC",
+              "country": "US"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-clock",
+      "method": "GET",
+      "path": "/api/config/clock",
+      "status": 200,
+      "response": {
+        "module": "clock",
+        "config": {
+          "timeFormat": "24h"
+        }
+      }
+    },
+    {
+      "id": "weather",
+      "method": "GET",
+      "path": "/api/weather",
+      "status": 200,
+      "response": {
+        "current": {
+          "temperature": 72,
+          "feelsLike": 74,
+          "humidity": 40,
+          "dewPoint": 50,
+          "uvIndex": 3,
+          "uvDescription": "Moderate",
+          "windSpeed": 8,
+          "windDirection": "SW",
+          "windArrow": "↗",
+          "precipChance": 20,
+          "precipType": "RAIN",
+          "precipIcon": "🌧️",
+          "cloudCover": 10,
+          "visibility": 10,
+          "description": "Clear",
+          "conditionType": "CLEAR",
+          "icon": "☀️",
+          "isDaytime": true,
+          "time": "2026-08-09T18:00:00Z",
+          "timezone": "America/New_York"
+        },
+        "today": {
+          "high": 78,
+          "low": 60,
+          "sunrise": "2026-08-09T10:30:00Z",
+          "sunset": "2026-08-10T00:15:00Z",
+          "description": "Sunny",
+          "icon": "☀️"
+        },
+        "hourly": [
+          {
+            "time": "2026-08-09T18:00:00Z",
+            "temperature": 72,
+            "feelsLike": 74,
+            "humidity": 40,
+            "windSpeed": 8,
+            "windDirection": "SW",
+            "precipChance": 20,
+            "precipType": "RAIN",
+            "precipIcon": "🌧️",
+            "description": "Clear",
+            "conditionType": "CLEAR",
+            "icon": "☀️",
+            "isDaytime": true,
+            "isNow": true
+          }
+        ],
+        "forecast": [
+          {
+            "date": "2026-08-09",
+            "high": 78,
+            "low": 60,
+            "description": "Sunny",
+            "conditionType": "CLEAR",
+            "icon": "☀️",
+            "precipChance": 30,
+            "precipType": "RAIN",
+            "precipIcon": "🌧️",
+            "windSpeed": 9,
+            "windDirection": "SW",
+            "windArrow": "↗",
+            "uvIndex": 6,
+            "uvDescription": "High",
+            "sunrise": "2026-08-09T10:30:00Z",
+            "sunset": "2026-08-10T00:15:00Z",
+            "moonPhase": "WAXING_GIBBOUS"
+          }
+        ],
+        "alerts": [],
+        "location": {
+          "latitude": 35.6,
+          "longitude": -82.5,
+          "city": "Asheville",
+          "state": "NC",
+          "country": "US",
+          "displayName": "Asheville, NC"
+        },
+        "units": {
+          "temperature": "°F",
+          "speed": "mph",
+          "system": "imperial"
+        },
+        "timeFormat": "24h",
+        "lastUpdated": "2026-12-04T18:05:48.175Z"
+      }
+    },
+    {
+      "id": "geocode-forward",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 200,
+      "json": {
+        "address": "Asheville, NC"
+      },
+      "response": {
+        "success": true,
+        "type": "forward",
+        "latitude": 35.6,
+        "longitude": -82.5,
+        "city": "Asheville",
+        "state": "North Carolina",
+        "country": "United States",
+        "formattedAddress": "Asheville, NC, USA"
+      }
+    },
+    {
+      "id": "geocode-reverse",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 200,
+      "json": {
+        "latitude": 35.6,
+        "longitude": -82.5
+      },
+      "response": {
+        "success": true,
+        "type": "reverse",
+        "latitude": 35.6,
+        "longitude": -82.5,
+        "city": "Asheville",
+        "state": "North Carolina",
+        "country": "United States",
+        "formattedAddress": "Asheville, NC, USA"
+      }
+    },
+    {
+      "id": "geocode-zero",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 404,
+      "json": {
+        "address": "nowhere"
+      },
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/weather/geocode",
+        "statusCode": 404,
+        "statusMessage": "No results found for the provided address",
+        "message": "No results found for the provided address"
+      }
+    },
+    {
+      "id": "geocode-zero-reverse",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 200,
+      "json": {
+        "latitude": 0,
+        "longitude": 0
+      },
+      "response": {
+        "success": true,
+        "type": "reverse",
+        "latitude": 0,
+        "longitude": 0,
+        "city": "",
+        "state": "",
+        "country": "",
+        "formattedAddress": ""
+      }
+    },
+    {
+      "id": "geocode-empty",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 400,
+      "json": {},
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/weather/geocode",
+        "statusCode": 400,
+        "statusMessage": "Either address (for forward geocoding) or latitude/longitude (for reverse geocoding) is required",
+        "message": "Either address (for forward geocoding) or latitude/longitude (for reverse geocoding) is required"
+      }
+    },
+    {
+      "id": "geocode-bad-types",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 400,
+      "json": {
+        "latitude": "x",
+        "longitude": 1
+      },
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/weather/geocode",
+        "statusCode": 400,
+        "statusMessage": "latitude and longitude must be numbers",
+        "message": "latitude and longitude must be numbers"
+      }
+    },
+    {
+      "id": "geocode-invalid",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 400,
+      "json": {
+        "latitude": 100,
+        "longitude": 0
+      },
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/weather/geocode",
+        "statusCode": 400,
+        "statusMessage": "Invalid coordinates",
+        "message": "Invalid coordinates"
+      }
+    },
+    {
+      "id": "weather-location",
+      "method": "POST",
+      "path": "/api/weather/location",
+      "status": 200,
+      "json": {
+        "latitude": 35.6,
+        "longitude": -82.5,
+        "city": "Asheville",
+        "state": "NC",
+        "country": "US"
+      },
+      "response": {
+        "success": true,
+        "location": {
+          "latitude": 35.6,
+          "longitude": -82.5,
+          "city": "Asheville",
+          "state": "NC",
+          "country": "US",
+          "lastUpdated": "2026-12-04T18:05:48.198Z"
+        }
+      }
+    },
+    {
+      "id": "calendar",
+      "method": "GET",
+      "path": "/api/calendar",
+      "status": 500,
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/calendar",
+        "statusCode": 500,
+        "statusMessage": "Failed to fetch calendar list",
+        "message": "Failed to fetch calendar list"
+      }
+    },
+    {
+      "id": "calendar-events",
+      "method": "GET",
+      "path": "/api/calendar/events",
+      "status": 200,
+      "response": {
+        "events": [
+          {
+            "id": "mock-1",
+            "title": "Team Meeting",
+            "description": "Weekly team standup",
+            "start": "2026-12-04T20:05:49.271Z",
+            "end": "2026-12-04T21:05:49.271Z",
+            "isAllDay": false,
+            "calendarId": "mock-calendar-1",
+            "calendarColor": "#3b82f6",
+            "location": "Conference Room A",
+            "attendees": []
+          },
+          {
+            "id": "mock-2",
+            "title": "Doctor Appointment",
+            "description": "Annual checkup",
+            "start": "2026-12-05T18:05:49.271Z",
+            "end": "2026-12-05T19:05:49.271Z",
+            "isAllDay": false,
+            "calendarId": "mock-calendar-2",
+            "calendarColor": "#10b981",
+            "location": "Medical Center",
+            "attendees": []
+          },
+          {
+            "id": "mock-3",
+            "title": "Project Deadline",
+            "description": "Final project submission",
+            "start": "2026-12-07",
+            "end": "2026-12-07",
+            "isAllDay": true,
+            "calendarId": "mock-calendar-1",
+            "calendarColor": "#f59e0b",
+            "location": "",
+            "attendees": []
+          },
+          {
+            "id": "mock-4",
+            "title": "Lunch with Sarah",
+            "description": "Catch up over lunch",
+            "start": "2026-12-09T06:05:49.271Z",
+            "end": "2026-12-09T07:05:49.271Z",
+            "isAllDay": false,
+            "calendarId": "mock-calendar-2",
+            "calendarColor": "#10b981",
+            "location": "Downtown Cafe",
+            "attendees": []
+          }
+        ],
+        "weekStart": "2026-11-30T00:00:00.000Z",
+        "weekEnd": "2026-12-06T23:59:59.999Z",
+        "currentTime": "2026-12-04T18:05:49.271Z"
+      }
+    },
+    {
+      "id": "config-clear-key",
+      "method": "POST",
+      "path": "/api/config",
+      "status": 200,
+      "json": {
+        "google": {
+          "apiKey": ""
+        }
+      },
+      "response": {
+        "success": true,
+        "message": "Configuration updated successfully"
+      }
+    },
+    {
+      "id": "weather-no-key",
+      "method": "GET",
+      "path": "/api/weather",
+      "status": 500,
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/weather",
+        "statusCode": 500,
+        "statusMessage": "Google API key not configured",
+        "message": "Google API key not configured"
+      }
+    },
+    {
+      "id": "geocode-no-key",
+      "method": "POST",
+      "path": "/api/weather/geocode",
+      "status": 500,
+      "json": {
+        "address": "Asheville, NC"
+      },
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/weather/geocode",
+        "statusCode": 500,
+        "statusMessage": "Google API key not configured",
+        "message": "Google API key not configured"
+      }
+    },
+    {
+      "id": "config-restore-key",
+      "method": "POST",
+      "path": "/api/config",
+      "status": 200,
+      "json": {
+        "google": {
+          "apiKey": "g-test"
+        }
+      },
+      "response": {
+        "success": true,
+        "message": "Configuration updated successfully"
+      }
+    },
+    {
+      "id": "slideshow-upload",
+      "method": "POST",
+      "path": "/api/slideshow/upload",
+      "status": 200,
+      "multipart": [
+        {
+          "name": "file_0",
+          "filename": "dot.png",
+          "type": "image/png",
+          "body": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        }
+      ],
+      "response": {
+        "success": true,
+        "uploaded": [
+          {
+            "filename": "dot.png",
+            "orientation": "square",
+            "width": 1,
+            "height": 1,
+            "dateTaken": null,
+            "city": null,
+            "region": null,
+            "country": null
+          }
+        ],
+        "count": 1
+      }
+    },
+    {
+      "id": "slideshow-images",
+      "method": "GET",
+      "path": "/api/slideshow/images",
+      "status": 200,
+      "response": {
+        "images": [
+          {
+            "filename": "dot.png",
+            "path": "/api/slideshow/image/dot.png",
+            "thumbnailPath": "/api/slideshow/thumbnail/dot.png",
+            "orientation": "square",
+            "width": 1,
+            "height": 1,
+            "dateTaken": null,
+            "city": null,
+            "region": null,
+            "regionShort": null,
+            "country": null
+          }
+        ],
+        "count": 1
+      }
+    },
+    {
+      "id": "slideshow-image",
+      "method": "GET",
+      "path": "/api/slideshow/image/dot.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=86400"
+      },
+      "bodyKind": "png",
+      "bodySha256": "c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77",
+      "compareBody": true
+    },
+    {
+      "id": "slideshow-thumbnail",
+      "method": "GET",
+      "path": "/api/slideshow/thumbnail/dot.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=86400"
+      },
+      "bodyKind": "jpeg",
+      "bodySha256": "8250c5d35c7e91ceaca76170537144665ca93c2e272563b158033637e44509c6",
+      "compareBody": false
+    },
+    {
+      "id": "slideshow-delete-missing",
+      "method": "POST",
+      "path": "/api/slideshow/delete",
+      "status": 200,
+      "json": {
+        "filenames": [
+          "missing.png"
+        ]
+      },
+      "response": {
+        "success": false,
+        "deleted": [],
+        "count": 0,
+        "errors": [
+          "missing.png: File not found on disk (database record removed)"
+        ]
+      }
+    },
+    {
+      "id": "slideshow-upload-fields",
+      "method": "POST",
+      "path": "/api/slideshow/upload",
+      "status": 200,
+      "multipart": [
+        {
+          "name": "note",
+          "body": "hello"
+        }
+      ],
+      "response": {
+        "success": true,
+        "uploaded": [],
+        "count": 0
+      }
+    },
+    {
+      "id": "slideshow-upload-raw",
+      "method": "POST",
+      "path": "/api/slideshow/upload",
+      "status": 400,
+      "raw": "nope",
+      "contentType": "text/plain",
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/slideshow/upload",
+        "statusCode": 400,
+        "statusMessage": "Server Error",
+        "message": "No files provided"
+      }
+    },
+    {
+      "id": "recipe-create-text",
+      "method": "POST",
+      "path": "/api/recipe/create",
+      "status": 200,
+      "multipart": [
+        {
+          "name": "file_0",
+          "filename": "recipe.txt",
+          "type": "text/plain",
+          "body": "U3VuZGF5IHBhbmNha2VzCjEgY3VwIGZsb3VyCk1peCB1bnRpbCBzbW9vdGggYW5kIGNvb2sgb24gYSBncmlkZGxlIHVudGlsIGJvdGggc2lkZXMgYXJlIGdvbGRlbi4K"
+        }
+      ],
+      "response": {
+        "success": true,
+        "recipe": {
+          "id": 1,
+          "title": "Pancakes",
+          "ingredients": [
+            {
+              "item": "flour",
+              "amount": "1",
+              "unit": "cup"
+            }
+          ],
+          "instructions": [
+            "Mix"
+          ],
+          "sourceType": "text",
+          "originalLanguage": "en",
+          "prepTimeMinutes": 10,
+          "cookTimeMinutes": 5,
+          "totalTimeMinutes": 15,
+          "timingSource": "explicit",
+          "timingNotes": "Sunday",
+          "servings": "4 servings",
+          "equipment": [],
+          "notes": [],
+          "createdAt": "2026-12-04 18:05:49",
+          "updatedAt": "2026-12-04 18:05:49",
+          "tags": []
+        },
+        "suggestedTags": [
+          {
+            "id": 1,
+            "name": "breakfast",
+            "createdAt": "2026-12-04 18:05:49",
+            "recipeCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "recipe-list",
+      "method": "GET",
+      "path": "/api/recipe",
+      "status": 200,
+      "response": {
+        "recipes": [
+          {
+            "id": 1,
+            "title": "Pancakes",
+            "ingredients": [
+              {
+                "item": "flour",
+                "amount": "1",
+                "unit": "cup"
+              }
+            ],
+            "instructions": [
+              "Mix"
+            ],
+            "sourceType": "text",
+            "originalLanguage": "en",
+            "prepTimeMinutes": 10,
+            "cookTimeMinutes": 5,
+            "totalTimeMinutes": 15,
+            "timingSource": "explicit",
+            "timingNotes": "Sunday",
+            "servings": "4 servings",
+            "equipment": [],
+            "notes": [],
+            "createdAt": "2026-12-04 18:05:49",
+            "updatedAt": "2026-12-04 18:05:49",
+            "tags": []
+          }
+        ],
+        "count": 1,
+        "availableLetters": [
+          "P"
+        ]
+      }
+    },
+    {
+      "id": "recipe-list-letter",
+      "method": "GET",
+      "path": "/api/recipe?letter=P",
+      "status": 200,
+      "response": {
+        "recipes": [
+          {
+            "id": 1,
+            "title": "Pancakes",
+            "ingredients": [
+              {
+                "item": "flour",
+                "amount": "1",
+                "unit": "cup"
+              }
+            ],
+            "instructions": [
+              "Mix"
+            ],
+            "sourceType": "text",
+            "originalLanguage": "en",
+            "prepTimeMinutes": 10,
+            "cookTimeMinutes": 5,
+            "totalTimeMinutes": 15,
+            "timingSource": "explicit",
+            "timingNotes": "Sunday",
+            "servings": "4 servings",
+            "equipment": [],
+            "notes": [],
+            "createdAt": "2026-12-04 18:05:49",
+            "updatedAt": "2026-12-04 18:05:49",
+            "tags": []
+          }
+        ],
+        "count": 1,
+        "availableLetters": [
+          "P"
+        ]
+      }
+    },
+    {
+      "id": "recipe-list-time",
+      "method": "GET",
+      "path": "/api/recipe?maxTime=20",
+      "status": 200,
+      "response": {
+        "recipes": [
+          {
+            "id": 1,
+            "title": "Pancakes",
+            "ingredients": [
+              {
+                "item": "flour",
+                "amount": "1",
+                "unit": "cup"
+              }
+            ],
+            "instructions": [
+              "Mix"
+            ],
+            "sourceType": "text",
+            "originalLanguage": "en",
+            "prepTimeMinutes": 10,
+            "cookTimeMinutes": 5,
+            "totalTimeMinutes": 15,
+            "timingSource": "explicit",
+            "timingNotes": "Sunday",
+            "servings": "4 servings",
+            "equipment": [],
+            "notes": [],
+            "createdAt": "2026-12-04 18:05:49",
+            "updatedAt": "2026-12-04 18:05:49",
+            "tags": []
+          }
+        ],
+        "count": 1,
+        "availableLetters": [
+          "P"
+        ]
+      }
+    },
+    {
+      "id": "recipe-get",
+      "method": "GET",
+      "path": "/api/recipe/1",
+      "status": 200,
+      "response": {
+        "recipe": {
+          "id": 1,
+          "title": "Pancakes",
+          "ingredients": [
+            {
+              "item": "flour",
+              "amount": "1",
+              "unit": "cup"
+            }
+          ],
+          "instructions": [
+            "Mix"
+          ],
+          "sourceType": "text",
+          "originalLanguage": "en",
+          "prepTimeMinutes": 10,
+          "cookTimeMinutes": 5,
+          "totalTimeMinutes": 15,
+          "timingSource": "explicit",
+          "timingNotes": "Sunday",
+          "servings": "4 servings",
+          "equipment": [],
+          "notes": [],
+          "createdAt": "2026-12-04 18:05:49",
+          "updatedAt": "2026-12-04 18:05:49",
+          "tags": []
+        }
+      }
+    },
+    {
+      "id": "recipe-put",
+      "method": "PUT",
+      "path": "/api/recipe/1",
+      "status": 200,
+      "json": {
+        "title": "Pancakes updated"
+      },
+      "response": {
+        "success": true,
+        "recipe": {
+          "id": 1,
+          "title": "Pancakes updated",
+          "ingredients": [
+            {
+              "item": "flour",
+              "amount": "1",
+              "unit": "cup"
+            }
+          ],
+          "instructions": [
+            "Mix"
+          ],
+          "sourceType": "text",
+          "originalLanguage": "en",
+          "prepTimeMinutes": 10,
+          "cookTimeMinutes": 5,
+          "totalTimeMinutes": 15,
+          "timingSource": "explicit",
+          "timingNotes": "Sunday",
+          "servings": "4 servings",
+          "equipment": [],
+          "notes": [],
+          "createdAt": "2026-12-04 18:05:49",
+          "updatedAt": "2026-12-04 18:05:49",
+          "tags": []
+        }
+      }
+    },
+    {
+      "id": "tags-list",
+      "method": "GET",
+      "path": "/api/recipe/tags",
+      "status": 200,
+      "response": {
+        "tags": [
+          {
+            "id": 1,
+            "name": "breakfast",
+            "createdAt": "2026-12-04 18:05:49",
+            "recipeCount": 0
+          }
+        ],
+        "count": 1
+      }
+    },
+    {
+      "id": "tags-create",
+      "method": "POST",
+      "path": "/api/recipe/tags/create",
+      "status": 200,
+      "json": {
+        "name": "eggs, bacon"
+      },
+      "response": {
+        "success": true,
+        "tag": {
+          "id": 2,
+          "name": "eggs, bacon",
+          "createdAt": "2026-12-04 18:05:49",
+          "recipeCount": 0
+        },
+        "created": true
+      }
+    },
+    {
+      "id": "tags-create-short",
+      "method": "POST",
+      "path": "/api/recipe/tags/create",
+      "status": 400,
+      "json": {
+        "name": "x"
+      },
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/recipe/tags/create",
+        "statusCode": 400,
+        "statusMessage": "Server Error",
+        "message": "Tag name must be at least 2 characters"
+      }
+    },
+    {
+      "id": "recipe-tags-put",
+      "method": "PUT",
+      "path": "/api/recipe/1/tags",
+      "status": 200,
+      "json": {
+        "tagIds": [
+          2
+        ]
+      },
+      "response": {
+        "success": true,
+        "recipe": {
+          "id": 1,
+          "title": "Pancakes updated",
+          "ingredients": [
+            {
+              "item": "flour",
+              "amount": "1",
+              "unit": "cup"
+            }
+          ],
+          "instructions": [
+            "Mix"
+          ],
+          "sourceType": "text",
+          "originalLanguage": "en",
+          "prepTimeMinutes": 10,
+          "cookTimeMinutes": 5,
+          "totalTimeMinutes": 15,
+          "timingSource": "explicit",
+          "timingNotes": "Sunday",
+          "servings": "4 servings",
+          "equipment": [],
+          "notes": [],
+          "createdAt": "2026-12-04 18:05:49",
+          "updatedAt": "2026-12-04 18:05:49",
+          "tags": [
+            {
+              "id": 2,
+              "name": "eggs",
+              "createdAt": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "recipe-get-comma-tag",
+      "method": "GET",
+      "path": "/api/recipe/1",
+      "status": 200,
+      "response": {
+        "recipe": {
+          "id": 1,
+          "title": "Pancakes updated",
+          "ingredients": [
+            {
+              "item": "flour",
+              "amount": "1",
+              "unit": "cup"
+            }
+          ],
+          "instructions": [
+            "Mix"
+          ],
+          "sourceType": "text",
+          "originalLanguage": "en",
+          "prepTimeMinutes": 10,
+          "cookTimeMinutes": 5,
+          "totalTimeMinutes": 15,
+          "timingSource": "explicit",
+          "timingNotes": "Sunday",
+          "servings": "4 servings",
+          "equipment": [],
+          "notes": [],
+          "createdAt": "2026-12-04 18:05:49",
+          "updatedAt": "2026-12-04 18:05:49",
+          "tags": [
+            {
+              "id": 2,
+              "name": "eggs",
+              "createdAt": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "recipe-list-tag",
+      "method": "GET",
+      "path": "/api/recipe?tags=2",
+      "status": 200,
+      "response": {
+        "recipes": [
+          {
+            "id": 1,
+            "title": "Pancakes updated",
+            "ingredients": [
+              {
+                "item": "flour",
+                "amount": "1",
+                "unit": "cup"
+              }
+            ],
+            "instructions": [
+              "Mix"
+            ],
+            "sourceType": "text",
+            "originalLanguage": "en",
+            "prepTimeMinutes": 10,
+            "cookTimeMinutes": 5,
+            "totalTimeMinutes": 15,
+            "timingSource": "explicit",
+            "timingNotes": "Sunday",
+            "servings": "4 servings",
+            "equipment": [],
+            "notes": [],
+            "createdAt": "2026-12-04 18:05:49",
+            "updatedAt": "2026-12-04 18:05:49",
+            "tags": [
+              {
+                "id": 2,
+                "name": "eggs",
+                "createdAt": ""
+              }
+            ]
+          }
+        ],
+        "count": 1,
+        "availableLetters": [
+          "P"
+        ]
+      }
+    },
+    {
+      "id": "tags-delete-in-use",
+      "method": "DELETE",
+      "path": "/api/recipe/tags/2",
+      "status": 200,
+      "response": {
+        "success": false,
+        "warning": true,
+        "message": "Tag \"eggs, bacon\" is assigned to 1 recipe(s). Use force=true to delete anyway.",
+        "recipeCount": 1
+      }
+    },
+    {
+      "id": "tags-rename",
+      "method": "PUT",
+      "path": "/api/recipe/tags/2",
+      "status": 200,
+      "json": {
+        "name": "eggs and bacon"
+      },
+      "response": {
+        "success": true,
+        "tag": {
+          "id": 2,
+          "name": "eggs and bacon",
+          "createdAt": "2026-12-04 18:05:49",
+          "recipeCount": 1
+        }
+      }
+    },
+    {
+      "id": "tags-delete-force",
+      "method": "DELETE",
+      "path": "/api/recipe/tags/2?force=true",
+      "status": 200,
+      "response": {
+        "success": true,
+        "message": "Tag deleted successfully",
+        "removedFromRecipes": 1
+      }
+    },
+    {
+      "id": "recipe-detect-text",
+      "method": "POST",
+      "path": "/api/recipe/create",
+      "status": 200,
+      "multipart": [
+        {
+          "name": "detectOnly",
+          "body": "true"
+        },
+        {
+          "name": "file_0",
+          "filename": "recipe.txt",
+          "type": "text/plain",
+          "body": "U3VuZGF5IHBhbmNha2VzCjEgY3VwIGZsb3VyCk1peCB1bnRpbCBzbW9vdGggYW5kIGNvb2sgb24gYSBncmlkZGxlIHVudGlsIGJvdGggc2lkZXMgYXJlIGdvbGRlbi4K"
+        }
+      ],
+      "response": {
+        "success": true,
+        "detection": {
+          "multipleRecipes": false,
+          "recipes": [
+            {
+              "title": "Pancakes",
+              "description": "Fluffy"
+            }
+          ],
+          "extractedText": "Sunday pancakes\n1 cup flour\nMix until smooth and cook on a griddle until both sides are golden.\n"
+        }
+      }
+    },
+    {
+      "id": "recipe-detect-image",
+      "method": "POST",
+      "path": "/api/recipe/create",
+      "status": 200,
+      "multipart": [
+        {
+          "name": "detectOnly",
+          "body": "true"
+        },
+        {
+          "name": "file_0",
+          "filename": "page.png",
+          "type": "image/png",
+          "body": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        }
+      ],
+      "response": {
+        "success": true,
+        "detection": {
+          "multipleRecipes": false,
+          "recipes": [
+            {
+              "title": "Pancakes",
+              "description": "Fluffy"
+            }
+          ],
+          "extractedText": "OCR PAGE"
+        }
+      }
+    },
+    {
+      "id": "recipe-create-gif",
+      "method": "POST",
+      "path": "/api/recipe/create",
+      "status": 400,
+      "multipart": [
+        {
+          "name": "file_0",
+          "filename": "a.gif",
+          "type": "image/gif",
+          "body": "R0lGODlh"
+        }
+      ],
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/recipe/create",
+        "statusCode": 400,
+        "statusMessage": "Server Error",
+        "message": "Invalid file type for \"a.gif\". Allowed: .jpg, .jpeg, .png, .txt"
+      }
+    },
+    {
+      "id": "recipe-create-url",
+      "method": "POST",
+      "path": "/api/recipe/create-from-url",
+      "status": 200,
+      "json": {
+        "url": "{{page}}"
+      },
+      "response": {
+        "success": true,
+        "recipe": {
+          "id": 2,
+          "title": "Pancakes",
+          "ingredients": [
+            {
+              "item": "flour",
+              "amount": "1",
+              "unit": "cup"
+            }
+          ],
+          "instructions": [
+            "Mix"
+          ],
+          "sourceType": "text",
+          "originalLanguage": "en",
+          "prepTimeMinutes": 10,
+          "cookTimeMinutes": 5,
+          "totalTimeMinutes": 15,
+          "timingSource": "explicit",
+          "timingNotes": "Sunday",
+          "servings": "4 servings",
+          "equipment": [],
+          "notes": [],
+          "createdAt": "2026-12-04 18:05:49",
+          "updatedAt": "2026-12-04 18:05:49",
+          "tags": []
+        },
+        "suggestedTags": [
+          {
+            "id": 1,
+            "name": "breakfast",
+            "createdAt": "2026-12-04 18:05:49"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recipe-create-url-missing",
+      "method": "POST",
+      "path": "/api/recipe/create-from-url",
+      "status": 400,
+      "json": {},
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/recipe/create-from-url",
+        "statusCode": 400,
+        "statusMessage": "Server Error",
+        "message": "URL is required"
+      }
+    },
+    {
+      "id": "recipe-create-raw",
+      "method": "POST",
+      "path": "/api/recipe/create",
+      "status": 400,
+      "raw": "nope",
+      "contentType": "text/plain",
+      "response": {
+        "error": true,
+        "url": "http://127.0.0.1:3512/api/recipe/create",
+        "statusCode": 400,
+        "statusMessage": "Server Error",
+        "message": "No file provided"
+      }
+    },
+    {
+      "id": "config-clock-post",
+      "method": "POST",
+      "path": "/api/config/clock",
+      "status": 200,
+      "json": {
+        "timeFormat": "12h"
+      },
+      "response": {
+        "success": true,
+        "message": "Module clock configuration updated successfully"
+      }
+    },
+    {
+      "id": "config-clock-after",
+      "method": "GET",
+      "path": "/api/config/clock",
+      "status": 200,
+      "response": {
+        "module": "clock",
+        "config": {
+          "timeFormat": "12h"
+        }
+      }
+    },
+    {
+      "id": "config-after",
+      "method": "GET",
+      "path": "/api/config",
+      "status": 200,
+      "response": {
+        "google": {
+          "apiKey": "g-test"
+        },
+        "openai": {
+          "apiKey": "sk-test",
+          "model": "gpt-test"
+        },
+        "modules": {
+          "clock": {
+            "timeFormat": "12h"
+          },
+          "calendar": {
+            "weekStartDay": "monday",
+            "showAllDayEvents": true
+          },
+          "weather": {
+            "units": "imperial",
+            "location": {
+              "latitude": 35.6,
+              "longitude": -82.5,
+              "city": "Asheville",
+              "state": "NC",
+              "country": "US",
+              "lastUpdated": "2026-12-04T18:05:48.198Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "recipe-delete",
+      "method": "DELETE",
+      "path": "/api/recipe/1",
+      "status": 200,
+      "response": {
+        "success": true,
+        "message": "Recipe deleted successfully"
+      }
+    },
+    {
+      "id": "slideshow-delete",
+      "method": "POST",
+      "path": "/api/slideshow/delete",
+      "status": 200,
+      "json": {
+        "filenames": [
+          "dot.png"
+        ]
+      },
+      "response": {
+        "success": true,
+        "deleted": [
+          "dot.png"
+        ],
+        "count": 1
+      }
+    }
+  ]
+}

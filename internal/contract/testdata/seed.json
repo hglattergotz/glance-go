@@ -1,0 +1,18 @@
+{
+  "google": {"apiKey": "g-test"},
+  "openai": {"apiKey": "sk-test", "model": "gpt-test"},
+  "modules": {
+    "clock": {"timeFormat": "24h"},
+    "calendar": {"weekStartDay": "monday", "showAllDayEvents": true},
+    "weather": {
+      "units": "imperial",
+      "location": {
+        "latitude": 35.6,
+        "longitude": -82.5,
+        "city": "Asheville",
+        "state": "NC",
+        "country": "US"
+      }
+    }
+  }
+}

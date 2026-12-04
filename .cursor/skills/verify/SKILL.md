@@ -5,13 +5,32 @@ description: Re-run the glance-go unit tests, the embedded screens, the data com
 
 # Verify glance-go
 
-The unit tests cover CLI parsing, config reads and writes, the SQLite schema and migrations, recipe tags, backup and restore, geocode retry, the weather cache key, calendar token caching, the HTTP routes, and the embedded Vue screens. Re-run them from the repo root:
+The unit tests cover CLI parsing, config reads and writes, the SQLite schema and migrations, recipe tags, backup and restore, geocode retry, the weather cache key, calendar token caching, the HTTP routes, and the embedded Vue screens. They also replay the recorded Node HTTP contract and the ported backup, recipe-parser, recipe-repository, and composable cases. Re-run them from the repo root:
 
 ```bash
 go test ./...
 ```
 
-Expect every package to pass.
+Expect every package to pass. `web/ui/node_modules` has to be present because `go test` runs the composable tests with `node --experimental-strip-types --test` inside `web/ui`. If `web/ui/node_modules/vue` is missing:
+
+```bash
+cd web/ui && npm ci
+```
+
+The contract fixture is `internal/contract/testdata/node-contract.json`. `go test ./internal/contract` replays it against the Go server. Google Weather, Geocoding, and OpenAI are stubbed from `internal/contract/testdata/upstream.json` on both sides. The test does not start Node and does not call Google or OpenAI. `internal/contract/testdata/divergences.json` lists the Go behaviors that stay different from the recording: stored equipment and notes, URL `source_type`, no mock calendar events, tag names that contain commas, the health `environment` field, non-multipart upload and recipe-create status, and Node's `statusMessage` of `Server Error` when a handler sets only `message`. Thumbnail bytes are not required to match. Timestamps are ignored.
+
+To record the fixture again, build the Node app (the glance repo, not this one) and run the recorder. `npm ci` there can fail when the lockfile is out of date; `npm install` is enough. The server is started with `stub-fetch.mjs` so those three hosts never leave the process. Calendar JWT is not stubbed; the recording uses the no-service-account paths.
+
+```bash
+cd /path/to/glance && npm install && npm run build
+cd /path/to/glance-go
+node internal/contract/record.mjs \
+  --server /path/to/glance/.output/server/index.mjs \
+  --out internal/contract/testdata/node-contract.json
+go test ./...
+```
+
+The recorder writes a fresh data directory, serves `testdata/recipe-page.html` for URL import, and talks to the built server on `127.0.0.1:3512` with `TZ=UTC`. Pass `--base http://127.0.0.1:3512` instead of `--server` to record against a server you already started with `node --import internal/contract/stub-fetch.mjs`.
 
 `glance thumbnails rebuild` writes a missing JPEG thumbnail under `slideshow/.thumbnails/` and leaves a thumbnail that already exists in place, including its filename. It prints `created N skipped N`. `POST /api/slideshow/upload` stores the original bytes and a JPEG thumbnail fitted inside 400×400 at quality 80, after EXIF rotation. GPS is reverse-geocoded when `google.apiKey` is set; a missing key leaves `geocode_status` pending.
 

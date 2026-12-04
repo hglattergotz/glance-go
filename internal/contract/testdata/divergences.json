@@ -1,0 +1,149 @@
+{
+  "notes": [
+    "These are Go behaviors the contract locks while the Node recording stays in the file.",
+    "Q2: imported recipes keep parser equipment and notes. Node stores empty arrays.",
+    "Q3: a URL import is source_type url. Node stores text.",
+    "Q7: calendar events without a private key are an empty list and configured false. Node returns four mock events. GET /api/calendar without a service account is 400. Node's catch rewrites that 400 as 500 Failed to fetch calendar list.",
+    "Q11: a tag name that contains a comma stays whole on the recipe. Node's GROUP_CONCAT split keeps only the text before the comma.",
+    "GET /api/health adds environment. Node's body is status, timestamp, and checks.",
+    "Timestamps are not compared. Node uses millisecond ISO strings. Go uses RFC3339 without a fraction, or SQLite datetime text.",
+    "A non-multipart slideshow upload is 500 Failed to upload images. Node answers 400 No files provided with statusMessage Server Error.",
+    "A non-multipart recipe create is 500 and repeats the multipart reader error. Node answers 400 No file provided.",
+    "When Node calls createError with message and no statusMessage, statusMessage is Server Error. Go uses the message for both fields.",
+    "A suggested tag from the first import, and a created or renamed tag, include recipeCount on Node. Go omits recipeCount on those objects. GET /api/recipe/tags includes it on both.",
+    "Thumbnail bytes are not compared. Both responses use the file extension for Content-Type. Go still checks that the thumbnail is a JPEG."
+  ],
+  "cases": {
+    "calendar": {
+      "note": "Node's catch rewrites the 400 into 500 Failed to fetch calendar list. Go returns 400 Google service account not configured.",
+      "goStatus": 400,
+      "goMessage": "Google service account not configured"
+    },
+    "slideshow-upload-raw": {
+      "note": "A body that is not multipart is 500 Failed to upload images. Node answers 400 No files provided.",
+      "goStatus": 500,
+      "goMessage": "Failed to upload images"
+    },
+    "recipe-create-raw": {
+      "note": "A body that is not multipart is 500 and repeats the multipart reader error. Node answers 400 No file provided.",
+      "goStatus": 500,
+      "goMessage": "request Content-Type isn't multipart/form-data"
+    },
+    "recipe-create-text": {
+      "note": "Q2: Go stores equipment and notes. Node stores empty arrays. Node's new suggested tag includes recipeCount.",
+      "ignore": ["recipe.equipment", "recipe.notes", "suggestedTags[*].recipeCount"],
+      "go": {
+        "recipe.equipment": ["whisk"],
+        "recipe.notes": ["Serve warm"]
+      }
+    },
+    "recipe-list": {
+      "note": "Q2 on the listed recipe.",
+      "ignore": ["recipes[*].equipment", "recipes[*].notes"],
+      "go": {
+        "recipes[0].equipment": ["whisk"],
+        "recipes[0].notes": ["Serve warm"]
+      }
+    },
+    "recipe-list-letter": {
+      "note": "Q2 on the listed recipe.",
+      "ignore": ["recipes[*].equipment", "recipes[*].notes"],
+      "go": {
+        "recipes[0].equipment": ["whisk"],
+        "recipes[0].notes": ["Serve warm"]
+      }
+    },
+    "recipe-list-time": {
+      "note": "Q2 on the listed recipe.",
+      "ignore": ["recipes[*].equipment", "recipes[*].notes"],
+      "go": {
+        "recipes[0].equipment": ["whisk"],
+        "recipes[0].notes": ["Serve warm"]
+      }
+    },
+    "recipe-get": {
+      "note": "Q2 on the loaded recipe.",
+      "ignore": ["recipe.equipment", "recipe.notes"],
+      "go": {
+        "recipe.equipment": ["whisk"],
+        "recipe.notes": ["Serve warm"]
+      }
+    },
+    "recipe-put": {
+      "note": "Q2 on the updated recipe.",
+      "ignore": ["recipe.equipment", "recipe.notes"],
+      "go": {
+        "recipe.equipment": ["whisk"],
+        "recipe.notes": ["Serve warm"]
+      }
+    },
+    "tags-create": {
+      "note": "Node includes recipeCount on the created tag. Go omits it.",
+      "ignore": ["tag.recipeCount"]
+    },
+    "tags-create-short": {
+      "note": "Node createError({message}) sets statusMessage to Server Error. Go uses the message.",
+      "ignore": ["statusMessage"],
+      "go": {
+        "statusMessage": "Tag name must be at least 2 characters",
+        "message": "Tag name must be at least 2 characters"
+      }
+    },
+    "recipe-tags-put": {
+      "note": "Q2, and Q11: the linked tag name stays eggs, bacon. Node's GROUP_CONCAT split reports eggs.",
+      "ignore": ["recipe.equipment", "recipe.notes", "recipe.tags[0].name"],
+      "go": {
+        "recipe.equipment": ["whisk"],
+        "recipe.notes": ["Serve warm"],
+        "recipe.tags[0].name": "eggs, bacon"
+      }
+    },
+    "recipe-get-comma-tag": {
+      "note": "Q2 and Q11 on the loaded recipe.",
+      "ignore": ["recipe.equipment", "recipe.notes", "recipe.tags[0].name"],
+      "go": {
+        "recipe.equipment": ["whisk"],
+        "recipe.notes": ["Serve warm"],
+        "recipe.tags[0].name": "eggs, bacon"
+      }
+    },
+    "recipe-list-tag": {
+      "note": "Q2 and Q11 on the filtered list.",
+      "ignore": ["recipes[*].equipment", "recipes[*].notes", "recipes[0].tags[0].name"],
+      "go": {
+        "recipes[0].equipment": ["whisk"],
+        "recipes[0].notes": ["Serve warm"],
+        "recipes[0].tags[0].name": "eggs, bacon"
+      }
+    },
+    "tags-rename": {
+      "note": "Node includes recipeCount on the renamed tag. Go omits it.",
+      "ignore": ["tag.recipeCount"]
+    },
+    "recipe-create-gif": {
+      "note": "Node createError({message}) sets statusMessage to Server Error. Go uses the message.",
+      "ignore": ["statusMessage"],
+      "go": {
+        "statusMessage": "Invalid file type for \"a.gif\". Allowed: .jpg, .jpeg, .png, .txt",
+        "message": "Invalid file type for \"a.gif\". Allowed: .jpg, .jpeg, .png, .txt"
+      }
+    },
+    "recipe-create-url": {
+      "note": "Q2 and Q3: equipment, notes, and source_type url. Node stores text and empty equipment and notes.",
+      "ignore": ["recipe.equipment", "recipe.notes", "recipe.sourceType"],
+      "go": {
+        "recipe.equipment": ["whisk"],
+        "recipe.notes": ["Serve warm"],
+        "recipe.sourceType": "url"
+      }
+    },
+    "recipe-create-url-missing": {
+      "note": "Node createError({message}) sets statusMessage to Server Error. Go uses the message.",
+      "ignore": ["statusMessage"],
+      "go": {
+        "statusMessage": "URL is required",
+        "message": "URL is required"
+      }
+    }
+  }
+}

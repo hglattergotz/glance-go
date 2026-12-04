@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hglattergotz/glance-go/internal/appdb"
@@ -25,6 +27,9 @@ type App struct {
 	Env     string
 	Now     func() time.Time
 	mux     *http.ServeMux
+
+	jobsOnce    sync.Once
+	jobsStarted atomic.Int32
 }
 
 // Open prepares the database and config for dataDir.

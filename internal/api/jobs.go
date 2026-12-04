@@ -9,14 +9,25 @@ import (
 	"github.com/hglattergotz/glance-go/internal/geocode"
 )
 
-// StartJobs starts the nightly backup and the geocode retry loop.
-// Both stop when ctx is cancelled. They are not started by tests that only serve HTTP.
+// StartJobs starts the nightly backup and the geocode retry. A second call is ignored.
 func (a *App) StartJobs(ctx context.Context) {
 	if a == nil || a.DB == nil {
 		return
 	}
-	go a.backupLoop(ctx)
-	go a.geocodeLoop(ctx)
+	a.jobsOnce.Do(func() {
+		a.jobsStarted.Add(1)
+		go a.backupLoop(ctx)
+		go a.geocodeLoop(ctx)
+	})
+}
+
+// JobsStarted reports how many times the schedulers were armed. It stays at 1
+// after a second StartJobs call.
+func (a *App) JobsStarted() int {
+	if a == nil {
+		return 0
+	}
+	return int(a.jobsStarted.Load())
 }
 
 func (a *App) backupLoop(ctx context.Context) {
