@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,12 +39,12 @@ func (a *App) uploadSlideshow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts, err := readForm(r)
-	if err != nil {
+	if err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		writeError(w, http.StatusInternalServerError, "Failed to upload images", "Failed to upload images")
 		return
 	}
 	if len(parts) == 0 {
-		writeError(w, http.StatusBadRequest, "No files provided", "No files provided")
+		writeH3Error(w, http.StatusBadRequest, "No files provided")
 		return
 	}
 	key := ""

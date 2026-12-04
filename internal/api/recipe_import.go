@@ -31,7 +31,7 @@ func (a *App) createRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts, err := readForm(r)
-	if err != nil {
+	if err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		msg := err.Error()
 		if msg == "" {
 			msg = "Failed to create recipe"
@@ -40,7 +40,7 @@ func (a *App) createRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(parts) == 0 {
-		writeError(w, http.StatusBadRequest, "No file provided", "No file provided")
+		writeH3Error(w, http.StatusBadRequest, "No file provided")
 		return
 	}
 	detectOnly := false
@@ -108,7 +108,7 @@ func (a *App) createRecipe(w http.ResponseWriter, r *http.Request) {
 			texts = append(texts, f)
 		default:
 			msg := `Invalid file type for "` + f.filename + `". Allowed: ` + recipeTypes
-			writeError(w, http.StatusBadRequest, msg, msg)
+			writeH3Error(w, http.StatusBadRequest, msg)
 			return
 		}
 	}
@@ -193,7 +193,7 @@ func (a *App) createRecipeFromURL(w http.ResponseWriter, r *http.Request) {
 	obj, _ := body.(map[string]any)
 	rawURL, _ := obj["url"].(string)
 	if rawURL == "" {
-		writeError(w, http.StatusBadRequest, "URL is required", "URL is required")
+		writeH3Error(w, http.StatusBadRequest, "URL is required")
 		return
 	}
 	rawURL = recipes.ConvertGitHubURL(rawURL)
@@ -297,14 +297,23 @@ func (a *App) writeImported(w http.ResponseWriter, db *sql.DB, parsed recipes.Pa
 		writeError(w, http.StatusInternalServerError, msg, msg)
 		return
 	}
-	suggested := make([]recipes.Tag, 0, len(parsed.SuggestedTags))
+	suggested := make([]any, 0, len(parsed.SuggestedTags))
 	for _, name := range parsed.SuggestedTags {
-		tag, _, err := recipes.CreateTag(db, name)
+		tag, created, err := recipes.CreateTag(db, name)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error(), err.Error())
 			return
 		}
-		suggested = append(suggested, tag)
+		if !created {
+			suggested = append(suggested, tag)
+			continue
+		}
+		counted, err := recipes.FindTag(db, tag.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error(), err.Error())
+			return
+		}
+		suggested = append(suggested, counted)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"success":       true,

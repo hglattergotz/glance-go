@@ -78,7 +78,7 @@ func TestSlideshowUpload(t *testing.T) {
 func TestSlideshowUploadEmptyAndPlain(t *testing.T) {
 	app := openApp(t)
 	rec := postMultipart(app, "/api/slideshow/upload")
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "No files provided") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"message":"No files provided"`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
 		t.Fatalf("empty %d %s", rec.Code, rec.Body.String())
 	}
 	rec = postMultipart(app, "/api/slideshow/upload", fieldPart("note", "hi"))

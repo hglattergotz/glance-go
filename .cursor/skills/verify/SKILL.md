@@ -17,7 +17,9 @@ Expect every package to pass. `web/ui/node_modules` has to be present because `g
 cd web/ui && npm ci
 ```
 
-The contract fixture is `internal/contract/testdata/node-contract.json`. `go test ./internal/contract` replays it against the Go server. Google Weather, Geocoding, and OpenAI are stubbed from `internal/contract/testdata/upstream.json` on both sides. The test does not start Node and does not call Google or OpenAI. `internal/contract/testdata/divergences.json` lists the Go behaviors that stay different from the recording: stored equipment and notes, URL `source_type`, no mock calendar events, tag names that contain commas, the health `environment` field, non-multipart upload and recipe-create status, and Node's `statusMessage` of `Server Error` when a handler sets only `message`. Thumbnail bytes are not required to match. Timestamps are ignored.
+The contract fixture is `internal/contract/testdata/node-contract.json`. `go test ./internal/contract` replays it against the Go server. Google Weather, Geocoding, and OpenAI are stubbed from `internal/contract/testdata/upstream.json` on both sides. The test does not start Node and does not call Google or OpenAI. `internal/contract/testdata/divergences.json` lists the Go behaviors that stay different from the recording: stored equipment and notes, URL `source_type`, no mock calendar events, tag names that contain commas, and the health `environment` field. Thumbnail bytes are not required to match. Timestamps are ignored. Node's extra `error` and `url` keys on error bodies are ignored.
+
+A body that is not multipart is HTTP 400. `POST /api/slideshow/upload` says `No files provided`. `POST /api/recipe/create` says `No file provided`. Both use statusMessage `Server Error`. A tag name shorter than 2 characters, a gif on recipe create, and a recipe URL body with no `url` also use statusMessage `Server Error`, with the handler text in `message`. A created or renamed tag, and a suggested tag created by the first import, include `recipeCount`, the same field as `GET /api/recipe/tags`. A suggested tag that already exists omits `recipeCount`.
 
 To record the fixture again, build the Node app (the glance repo, not this one) and run the recorder. `npm ci` there can fail when the lockfile is out of date; `npm install` is enough. The server is started with `stub-fetch.mjs` so those three hosts never leave the process. Calendar JWT is not stubbed; the recording uses the no-service-account paths.
 
@@ -34,7 +36,7 @@ The recorder writes a fresh data directory, serves `testdata/recipe-page.html` f
 
 `glance thumbnails rebuild` writes a missing JPEG thumbnail under `slideshow/.thumbnails/` and leaves a thumbnail that already exists in place, including its filename. It prints `created N skipped N`. `POST /api/slideshow/upload` stores the original bytes and a JPEG thumbnail fitted inside 400×400 at quality 80, after EXIF rotation. GPS is reverse-geocoded when `google.apiKey` is set; a missing key leaves `geocode_status` pending.
 
-`POST /api/recipe/create` and `POST /api/recipe/create-from-url` call OpenAI with the Node prompts, the same request payload, and the same normalisation. Imported recipes store equipment and notes. A URL import is stored as `source_type` `url`. There is no server-sent event stream. `GET /api/photos/refresh-stream` still answers `Photos module not implemented`.
+`POST /api/recipe/create` and `POST /api/recipe/create-from-url` call OpenAI with the Node prompts, the same request payload, and the same normalisation. Imported recipes store equipment and notes. A URL import is stored as `source_type` `url`. A newly created suggested tag includes `recipeCount`. A suggested tag that already exists does not. There is no server-sent event stream. `GET /api/photos/refresh-stream` still answers `Photos module not implemented`.
 
 Then run the server and the healthcheck against it. Use a free port if 3012 is taken. The data directory is empty at first, so the first `serve` creates `glance.db`.
 
@@ -90,16 +92,22 @@ printf '%s\n' '{"google":{"apiKey":""}}' > "${data}/config.json"
 
 `config validate` fails until `config.json` exists. `backup` prints a path under `backups/manual-`. `geocode retry` prints `skipped` when `google.apiKey` is empty. Do not `restore` while this server is running: it must refuse because the server holds `glance.lock`.
 
-On an empty data directory, thumbnail rebuild prints `created 0 skipped 0`. A JSON body with no URL is HTTP 400 and says `URL is required`. An upload that is not multipart is HTTP 500 and says `Failed to upload images`.
+On an empty data directory, thumbnail rebuild prints `created 0 skipped 0`. A JSON body with no URL is HTTP 400, message `URL is required`, statusMessage `Server Error`. An upload that is not multipart is HTTP 400, message `No files provided`, statusMessage `Server Error`. A recipe create that is not multipart is HTTP 400, message `No file provided`, statusMessage `Server Error`.
 
 ```bash
 /tmp/glance-go thumbnails rebuild --data-dir "${data}" | grep -qx "created 0 skipped 0"
 code=$(curl -sS -o /tmp/glance-url.json -w "%{http_code}" -X POST http://127.0.0.1:3012/api/recipe/create-from-url -H 'content-type: application/json' -d '{}')
 test "${code}" = "400"
 grep -q "URL is required" /tmp/glance-url.json
+grep -q '"statusMessage":"Server Error"' /tmp/glance-url.json
 code=$(curl -sS -o /tmp/glance-upload.json -w "%{http_code}" -X POST http://127.0.0.1:3012/api/slideshow/upload)
-test "${code}" = "500"
-grep -q "Failed to upload images" /tmp/glance-upload.json
+test "${code}" = "400"
+grep -q "No files provided" /tmp/glance-upload.json
+grep -q '"statusMessage":"Server Error"' /tmp/glance-upload.json
+code=$(curl -sS -o /tmp/glance-recipe.json -w "%{http_code}" -X POST http://127.0.0.1:3012/api/recipe/create -H 'content-type: text/plain' -d 'nope')
+test "${code}" = "400"
+grep -q "No file provided" /tmp/glance-recipe.json
+grep -q '"statusMessage":"Server Error"' /tmp/glance-recipe.json
 ```
 
 `glance version` prints `glance` and the build version. `glance --help` lists `serve`, `healthcheck`, `version`, `backup`, `restore`, `db check`, `geocode retry`, `thumbnails rebuild`, and `config validate`.

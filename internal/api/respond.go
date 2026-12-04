@@ -42,6 +42,12 @@ func writeError(w http.ResponseWriter, code int, statusMessage, message string) 
 	})
 }
 
+// writeH3Error matches createError when the handler sets message and leaves
+// statusMessage unset. Nitro then reports statusMessage as Server Error.
+func writeH3Error(w http.ResponseWriter, code int, message string) {
+	writeError(w, code, "Server Error", message)
+}
+
 func readNode(r *http.Request) (*jsonx.Node, error) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if err != nil {

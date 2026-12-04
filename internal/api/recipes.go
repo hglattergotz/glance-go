@@ -254,7 +254,16 @@ func (a *App) createTag(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to create tag", "Failed to create tag")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "tag": tag, "created": created})
+	var payload any = tag
+	if created {
+		counted, err := recipes.FindTag(db, tag.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to create tag", "Failed to create tag")
+			return
+		}
+		payload = counted
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "tag": payload, "created": created})
 }
 
 func (a *App) renameTag(w http.ResponseWriter, r *http.Request) {
@@ -286,7 +295,11 @@ func (a *App) renameTag(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "A tag with this name already exists", "A tag with this name already exists")
 		return
 	}
-	tag, err := recipes.RenameTag(db, id, strings.ToLower(name))
+	if _, err := recipes.RenameTag(db, id, strings.ToLower(name)); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to update tag", "Failed to update tag")
+		return
+	}
+	tag, err := recipes.FindTag(db, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to update tag", "Failed to update tag")
 		return
@@ -377,7 +390,7 @@ func tagName(w http.ResponseWriter, r *http.Request) (string, bool) {
 		return "", false
 	}
 	if len(name) < 2 {
-		writeError(w, http.StatusBadRequest, "Tag name must be at least 2 characters", "Tag name must be at least 2 characters")
+		writeH3Error(w, http.StatusBadRequest, "Tag name must be at least 2 characters")
 		return "", false
 	}
 	if len(name) > 50 {

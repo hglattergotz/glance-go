@@ -190,7 +190,7 @@ func TestRecipeCreateValidation(t *testing.T) {
 	app := openApp(t)
 	png := onePNG()
 	rec := postMultipart(app, "/api/recipe/create")
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "No file provided") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"message":"No file provided"`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
 		t.Fatalf("empty %d %s", rec.Code, rec.Body.String())
 	}
 	rec = postMultipart(app, "/api/recipe/create",
@@ -210,7 +210,7 @@ func TestRecipeCreateValidation(t *testing.T) {
 		t.Fatalf("mix %d %s", rec.Code, rec.Body.String())
 	}
 	rec = postMultipart(app, "/api/recipe/create", filePart("file_0", "a.gif", png))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `Invalid file type for \"a.gif\". Allowed: .jpg, .jpeg, .png, .txt`) {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `Invalid file type for \"a.gif\". Allowed: .jpg, .jpeg, .png, .txt`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
 		t.Fatalf("type %d %s", rec.Code, rec.Body.String())
 	}
 }
@@ -249,7 +249,7 @@ func TestRecipeCreateFromURL(t *testing.T) {
 	}
 
 	rec = call(app, http.MethodPost, "/api/recipe/create-from-url", `{}`)
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "URL is required") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"message":"URL is required"`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
 		t.Fatalf("missing %d %s", rec.Code, rec.Body.String())
 	}
 	rec = call(app, http.MethodPost, "/api/recipe/create-from-url", `{"url":"ftp://example.com/a"}`)

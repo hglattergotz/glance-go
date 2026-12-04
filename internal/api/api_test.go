@@ -89,19 +89,27 @@ func TestCalendarWithoutKeyIsNotMockData(t *testing.T) {
 func TestRecipeTagWithCommaAndNotImplementedCreate(t *testing.T) {
 	app := openApp(t)
 	rec := call(app, http.MethodPost, "/api/recipe/tags/create", `{"name":"salt, pepper"}`)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"created":true`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"created":true`) || !strings.Contains(rec.Body.String(), `"recipeCount":0`) {
 		t.Fatalf("create %d %s", rec.Code, rec.Body.String())
 	}
 	rec = call(app, http.MethodGet, "/api/recipe/tags", "")
-	if !strings.Contains(rec.Body.String(), "salt, pepper") {
+	if !strings.Contains(rec.Body.String(), "salt, pepper") || !strings.Contains(rec.Body.String(), `"recipeCount":0`) {
 		t.Fatalf("tags %s", rec.Body.String())
 	}
+	rec = call(app, http.MethodPost, "/api/recipe/tags/create", `{"name":"x"}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"message":"Tag name must be at least 2 characters"`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
+		t.Fatalf("short %d %s", rec.Code, rec.Body.String())
+	}
+	rec = call(app, http.MethodPut, "/api/recipe/tags/1", `{"name":"salt and pepper"}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"recipeCount":0`) || !strings.Contains(rec.Body.String(), "salt and pepper") {
+		t.Fatalf("rename %d %s", rec.Code, rec.Body.String())
+	}
 	rec = call(app, http.MethodPost, "/api/recipe/create", `{"title":"Soup"}`)
-	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "not implemented") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"message":"No file provided"`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
 		t.Fatalf("create recipe %d %s", rec.Code, rec.Body.String())
 	}
 	rec = call(app, http.MethodPost, "/api/slideshow/upload", "")
-	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Failed to upload images") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"message":"No files provided"`) || !strings.Contains(rec.Body.String(), `"statusMessage":"Server Error"`) {
 		t.Fatalf("upload %d %s", rec.Code, rec.Body.String())
 	}
 	rec = call(app, http.MethodGet, "/api/photos/refresh-stream", "")
