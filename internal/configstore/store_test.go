@@ -114,13 +114,99 @@ func TestSeedExampleOnlyWhenMissing(t *testing.T) {
 	}
 }
 
-func TestLoadMissingWithoutExampleErrors(t *testing.T) {
-	store := Open(filepath.Join(t.TempDir(), "config.json"), "")
-	if _, err := store.Load(); err == nil {
-		t.Fatal("expected error")
+func TestEmptyDataDirFirstConfigHasClock(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(filepath.Join(dir, "config.json"), "")
+	loaded, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := store.Get(); !got.IsObject() || len(got.Keys()) != 0 {
-		t.Fatalf("get should be empty, keys %v", got.Keys())
+	enabled, ok := loaded.Get("modules").Get("clock").Get("enabled").Bool()
+	if !ok || !enabled {
+		t.Fatal("modules.clock.enabled")
+	}
+	for _, id := range []string{"weather", "calendar", "slideshow", "recipe"} {
+		on, ok := loaded.Get("modules").Get(id).Get("enabled").Bool()
+		if !ok || !on {
+			t.Fatalf("modules.%s.enabled", id)
+		}
+	}
+	raw, err := os.ReadFile(store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"clock"`) {
+		t.Fatalf("config.json was not written:\n%s", raw)
+	}
+	format, _ := loaded.Get("modules").Get("clock").Get("timeFormat").String()
+	if format != "12h" {
+		t.Fatalf("timeFormat %q", format)
+	}
+}
+
+func TestEmptyObjectGainsModulesWithoutWipingSettings(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	body := "{\n  \"google\": {\"apiKey\": \"keep-me\"},\n  \"modules\": {\"clock\": {\"timeFormat\": \"24h\", \"enabled\": false}}\n}\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store := Open(path, "")
+	loaded, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, _ := loaded.Get("google").Get("apiKey").String()
+	if key != "keep-me" {
+		t.Fatalf("apiKey %q", key)
+	}
+	format, _ := loaded.Get("modules").Get("clock").Get("timeFormat").String()
+	if format != "24h" {
+		t.Fatalf("timeFormat %q", format)
+	}
+	enabled, ok := loaded.Get("modules").Get("clock").Get("enabled").Bool()
+	if !ok || enabled {
+		t.Fatal("clock.enabled was replaced")
+	}
+	for _, id := range []string{"weather", "calendar", "slideshow", "recipe"} {
+		on, ok := loaded.Get("modules").Get(id).Get("enabled").Bool()
+		if !ok || !on {
+			t.Fatalf("modules.%s was not added", id)
+		}
+	}
+	city, _ := loaded.Get("modules").Get("weather").Get("location").Get("city").String()
+	if city != "Your City" {
+		t.Fatalf("weather city %q", city)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "keep-me") || !strings.Contains(string(raw), "24h") {
+		t.Fatalf("settings rewritten:\n%s", raw)
+	}
+
+	emptyPath := filepath.Join(dir, "empty.json")
+	if err := os.WriteFile(emptyPath, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	empty, err := Open(emptyPath, "").Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	on, ok := empty.Get("modules").Get("clock").Get("enabled").Bool()
+	if !ok || !on {
+		t.Fatal("empty object did not gain modules.clock")
+	}
+}
+
+func TestSeedMatchesExampleConfig(t *testing.T) {
+	example, err := os.ReadFile(filepath.Join("..", "..", "config.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(example) != string(seedJSON) {
+		t.Fatal("seed.json and config.example.json differ")
 	}
 }
 

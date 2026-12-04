@@ -34,6 +34,10 @@ func Run(ctx context.Context, addr, dataDir string) error {
 		return err
 	}
 	defer app.Close()
+	// Write config.json before listen when the data dir has none, and fill
+	// modules that an existing file left out. A file that is not JSON stays put
+	// so a bad config does not stop the process from answering health checks.
+	_, _ = app.Config.Load()
 	lock, err := lockfile.Acquire(filepath.Join(dataDir, "glance.lock"))
 	if err != nil {
 		return fmt.Errorf("serve: %w", err)

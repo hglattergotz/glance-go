@@ -8,9 +8,18 @@
     "GET /api/health adds environment. Node's body is status, timestamp, and checks.",
     "Timestamps are not compared. Node uses millisecond ISO strings. Go uses RFC3339 without a fraction, or SQLite datetime text.",
     "Thumbnail bytes are not compared. Both responses use the file extension for Content-Type. Go still checks that the thumbnail is a JPEG.",
-    "Node error bodies add error and url. The comparison ignores those keys."
+    "Node error bodies add error and url. The comparison ignores those keys.",
+    "A config that is missing recipe or slideshow gains that module on load. The recording's config does not have them."
   ],
   "cases": {
+    "config": {
+      "note": "Go fills recipe and slideshow when the stored config has no such module.",
+      "ignore": ["modules.recipe", "modules.slideshow"]
+    },
+    "config-after": {
+      "note": "Go fills recipe and slideshow when the stored config has no such module.",
+      "ignore": ["modules.recipe", "modules.slideshow"]
+    },
     "calendar": {
       "note": "Node's catch rewrites the 400 into 500 Failed to fetch calendar list. Go returns 400 Google service account not configured.",
       "goStatus": 400,

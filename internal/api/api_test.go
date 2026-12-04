@@ -147,7 +147,7 @@ func TestWeatherRequiresKeyAndLocation(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Google API key not configured") {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
-	writeConfig(t, app, `{"google":{"apiKey":"k"}}`)
+	writeConfig(t, app, `{"google":{"apiKey":"k"},"modules":{"weather":{"enabled":true}}}`)
 	rec = call(app, http.MethodGet, "/api/weather", "")
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Weather location not configured") {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())

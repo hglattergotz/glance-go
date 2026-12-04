@@ -4,6 +4,7 @@
 package configstore
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -22,7 +23,9 @@ type Store struct {
 	hasCache bool
 }
 
-// Open prepares the store. example is copied in only when the config file is missing.
+// Open prepares the store. A missing or empty config file is written from example
+// when that file exists, otherwise from the embedded seed. Either way, a module
+// that is not an object is filled from the seed. An existing module object is kept.
 func Open(path, example string) *Store {
 	return &Store{path: path, example: example}
 }
@@ -30,8 +33,7 @@ func Open(path, example string) *Store {
 // Path returns the config file path.
 func (s *Store) Path() string { return s.path }
 
-// Get returns the cached config. A missing file is {} so the UI can still load.
-// When an example file is present and the config is missing, it is seeded first.
+// Get returns the cached config. A missing file is seeded before the cache is filled.
 func (s *Store) Get() *jsonx.Node {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -55,7 +57,7 @@ func (s *Store) Get() *jsonx.Node {
 }
 
 // Load reads the file and does not fill the cache.
-// A missing file with no example is an error, matching the Node loadConfig throw.
+// A missing or empty file is written first. A config that is not JSON is an error.
 func (s *Store) Load() (*jsonx.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -64,22 +66,45 @@ func (s *Store) Load() (*jsonx.Node, error) {
 
 func (s *Store) read() (*jsonx.Node, error) {
 	data, err := os.ReadFile(s.path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) && s.example != "" {
-			ex, exErr := os.ReadFile(s.example)
-			if exErr == nil {
-				if mkErr := os.MkdirAll(filepath.Dir(s.path), 0o755); mkErr != nil {
-					return nil, mkErr
-				}
-				if werr := writeAtomic(s.path, ex); werr != nil {
-					return nil, werr
-				}
-				return jsonx.Parse(ex)
-			}
-		}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	return jsonx.Parse(data)
+	if err != nil || len(bytes.TrimSpace(data)) == 0 {
+		return s.create()
+	}
+	n, err := jsonx.Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	if n.IsObject() && fillMissingModules(n) {
+		if werr := s.writeLocked(n); werr != nil {
+			return nil, werr
+		}
+	}
+	return n, nil
+}
+
+// create writes the first config. The example file wins when it is present,
+// and the embedded seed supplies any module the example does not have.
+func (s *Store) create() (*jsonx.Node, error) {
+	var n *jsonx.Node
+	if s.example != "" {
+		ex, err := os.ReadFile(s.example)
+		if err == nil && len(bytes.TrimSpace(ex)) > 0 {
+			n, err = jsonx.Parse(ex)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	if n == nil || !n.IsObject() {
+		n = seedDocument()
+	}
+	fillMissingModules(n)
+	if err := s.writeLocked(n); err != nil {
+		return nil, err
+	}
+	return n, nil
 }
 
 // Write replaces the file and clears the cache.
