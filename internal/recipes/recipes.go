@@ -621,54 +621,7 @@ func Insert(db *sql.DB, title, sourceType string, ingredients []Ingredient, inst
 // CreateImported stores a parsed recipe, including equipment and notes.
 // sourceType is image, text, or url. Suggested tags are not linked.
 func CreateImported(db *sql.DB, p Parsed, sourceType string) (Recipe, error) {
-	ingredients := p.Ingredients
-	if ingredients == nil {
-		ingredients = []Ingredient{}
-	}
-	instructions := p.Instructions
-	if instructions == nil {
-		instructions = []string{}
-	}
-	equipment := p.Equipment
-	if equipment == nil {
-		equipment = []string{}
-	}
-	notes := p.Notes
-	if notes == nil {
-		notes = []string{}
-	}
-	ib, err := json.Marshal(ingredients)
-	if err != nil {
-		return Recipe{}, err
-	}
-	sb, err := json.Marshal(instructions)
-	if err != nil {
-		return Recipe{}, err
-	}
-	eb, err := json.Marshal(equipment)
-	if err != nil {
-		return Recipe{}, err
-	}
-	nb, err := json.Marshal(notes)
-	if err != nil {
-		return Recipe{}, err
-	}
-	timing := p.TimingSource
-	if timing == "" {
-		timing = "unavailable"
-	}
-	res, err := db.Exec(`INSERT INTO recipes (
-		title, ingredients, instructions, source_type, original_language,
-		prep_time_minutes, cook_time_minutes, total_time_minutes,
-		timing_source, timing_notes, servings, equipment, notes
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.Title, string(ib), string(sb), sourceType, nullableString(p.DetectedLanguage),
-		nullableInt(p.PrepTimeMinutes), nullableInt(p.CookTimeMinutes), nullableInt(p.TotalTimeMinutes),
-		timing, nullableString(p.TimingNotes), nullableString(p.Servings), string(eb), string(nb))
-	if err != nil {
-		return Recipe{}, err
-	}
-	id, err := res.LastInsertId()
+	id, err := insertParsed(db, p, sourceType)
 	if err != nil {
 		return Recipe{}, err
 	}

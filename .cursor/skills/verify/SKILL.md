@@ -110,6 +110,8 @@ grep -q "No file provided" /tmp/glance-recipe.json
 grep -q '"statusMessage":"Server Error"' /tmp/glance-recipe.json
 ```
 
-`glance version` prints `glance` and the build version. `glance --help` lists `serve`, `healthcheck`, `version`, `backup`, `restore`, `db check`, `geocode retry`, `thumbnails rebuild`, and `config validate`.
+`glance version` prints `glance` and the build version. `glance --help` lists `serve`, `healthcheck`, `version`, `backup`, `restore`, `db check`, `geocode retry`, `thumbnails rebuild`, `config validate`, `recipe search`, `recipe create`, `recipe update`, and `recipe prompt`.
+
+`glance recipe search` prints one JSON object per line (`id`, `title`, `tags`) for a case-insensitive title and body match. An empty query lists every recipe. `glance recipe create` reads recipe JSON from `--file` or stdin and writes it to the data directory. That is the primary path. `--url` POSTs the same JSON to `POST /api/recipe/json`. Neither path calls OpenAI or fetches a URL. `glance recipe update <id>` applies a partial JSON body with the `PUT /api/recipe/:id` field rules. `tagIds` replaces tags in one transaction. `glance recipe prompt` prints the ingestion prompt. `GET /llms.txt` serves the same instructions and that prompt.
 
 Do not run `scripts/deploy-nas`. That deploys to the NAS. `scripts/install-cli` is local: it runs `go install` and symlinks the binary into `~/.local/bin`.

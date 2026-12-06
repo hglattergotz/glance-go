@@ -167,6 +167,8 @@ func (a *App) dispatchRecipe(w http.ResponseWriter, r *http.Request) {
 		a.createRecipe(w, r)
 	case r.Method == http.MethodPost && rest == "create-from-url":
 		a.createRecipeFromURL(w, r)
+	case r.Method == http.MethodPost && rest == "json":
+		a.storeRecipeJSON(w, r)
 	case r.Method == http.MethodGet && len(parts) == 1:
 		a.getRecipe(w, with(parts[0]))
 	case r.Method == http.MethodPut && len(parts) == 1:

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,11 +27,15 @@ func env(kv ...string) func(string) string {
 }
 
 func runCLI(args []string, getenv func(string) string) (int, string, string) {
+	return runCLIIn(args, nil, getenv)
+}
+
+func runCLIIn(args []string, stdin io.Reader, getenv func(string) string) (int, string, string) {
 	if getenv == nil {
 		getenv = env()
 	}
 	var stdout, stderr bytes.Buffer
-	code := mainEnv(args, &stdout, &stderr, getenv)
+	code := mainEnv(args, stdin, &stdout, &stderr, getenv)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -79,6 +84,10 @@ func TestCommandHelp(t *testing.T) {
 		{[]string{"geocode", "retry", "--help"}, []string{"--limit", "--data-dir", "pending"}, "Not implemented yet."},
 		{[]string{"thumbnails", "rebuild", "--help"}, []string{"--data-dir", ".thumbnails", "left in place"}, "Not implemented yet."},
 		{[]string{"config", "validate", "--help"}, []string{"config.json", "--data-dir"}, "Not implemented yet."},
+		{[]string{"recipe", "--help"}, []string{"glance recipe prompt", "Pancakes", "tagIds", "one transaction"}, "Not implemented yet."},
+		{[]string{"recipe", "create", "--help"}, []string{"glance recipe prompt", "Pancakes", "does not call OpenAI"}, "Not implemented yet."},
+		{[]string{"recipe", "search", "--help"}, []string{`"id"`, "title", "tags"}, ""},
+		{[]string{"recipe", "prompt", "--help"}, []string{"ingestion prompt"}, ""},
 		{[]string{"db", "--help"}, []string{"check"}, "Not implemented yet."},
 		{[]string{"geocode", "--help"}, []string{"retry"}, ""},
 		{[]string{"thumbnails", "--help"}, []string{"rebuild"}, ""},

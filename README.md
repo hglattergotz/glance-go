@@ -4,6 +4,8 @@ Go rewrite of [glance](https://github.com/hglattergotz/glance): one binary serve
 
 `serve` opens `glance.db`, answers the JSON API under `/api`, and runs the nightly backup and geocode retry jobs. `/` and `/manage` serve the Vue screens. Slideshow upload and `thumbnails rebuild` write JPEG thumbnails, and recipe import accepts images, text, and a URL. `GET /api/photos/refresh-stream` stays disabled. The pages poll; there is no server-sent event stream.
 
+An agent that already has recipe JSON uses `glance recipe create`. The primary path writes `--data-dir` (default `data`, or `$GLANCE_DATA_DIR`). `--url` posts that JSON to `POST /api/recipe/json` instead. Neither path fetches a URL or calls OpenAI. `glance recipe search` and `glance recipe update` find and edit a recipe. `glance recipe prompt` prints the ingestion prompt, and `GET /llms.txt` serves the same instructions.
+
 ```bash
 go test ./...
 go run ./cmd/glance --help

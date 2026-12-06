@@ -16,6 +16,7 @@ import (
 
 	"github.com/hglattergotz/glance-go/internal/api"
 	"github.com/hglattergotz/glance-go/internal/lockfile"
+	"github.com/hglattergotz/glance-go/internal/recipes"
 	"github.com/hglattergotz/glance-go/web"
 )
 
@@ -99,6 +100,18 @@ type handler struct {
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Glance-Environment", h.env)
+	if r.URL.Path == "/llms.txt" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		body := []byte(recipes.AgentText())
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeContent(w, r, "llms.txt", time.Time{}, bytes.NewReader(body))
+		return
+	}
 	if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
 		if h.app == nil {
 			http.Error(w, "server is not ready", http.StatusServiceUnavailable)

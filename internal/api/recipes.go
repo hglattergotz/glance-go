@@ -2,7 +2,6 @@ package api
 
 import (
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -96,55 +95,7 @@ func (a *App) putRecipe(w http.ResponseWriter, r *http.Request) {
 	if obj == nil {
 		obj = map[string]any{}
 	}
-	fields := recipes.UpdateFields{}
-	if _, present := obj["title"]; present {
-		title, _ := textOf(obj["title"])
-		fields.Title = &title
-	}
-	if raw, present := obj["ingredients"]; present {
-		fields.Ingredients = parseIngredients(raw)
-	}
-	if raw, present := obj["instructions"]; present {
-		fields.Instructions = parseStringList(raw, true)
-	}
-	if _, present := obj["prepTimeMinutes"]; present {
-		fields.Prep = coerceTime(obj["prepTimeMinutes"])
-		fields.PrepSet = true
-		fields.AnyTiming = true
-	}
-	if _, present := obj["cookTimeMinutes"]; present {
-		fields.Cook = coerceTime(obj["cookTimeMinutes"])
-		fields.CookSet = true
-		fields.AnyTiming = true
-	}
-	if _, present := obj["totalTimeMinutes"]; present {
-		fields.Total = coerceTime(obj["totalTimeMinutes"])
-		fields.TotalSet = true
-		fields.AnyTiming = true
-	}
-	if _, present := obj["timingNotes"]; present {
-		fields.TimingNotes = emptyAsNil(obj["timingNotes"])
-		fields.TimingSet = true
-	}
-	if _, present := obj["servings"]; present {
-		fields.Servings = emptyAsNil(obj["servings"])
-		fields.ServingsSet = true
-	}
-	if raw, present := obj["equipment"]; present {
-		list := []string{}
-		if _, isArray := raw.([]any); isArray {
-			list = *parseStringList(raw, false)
-		}
-		fields.Equipment = &list
-	}
-	if raw, present := obj["notes"]; present {
-		list := []string{}
-		if _, isArray := raw.([]any); isArray {
-			list = *parseStringList(raw, false)
-		}
-		fields.Notes = &list
-	}
-	if err := recipes.Update(db, id, fields); err != nil {
+	if err := recipes.Update(db, id, recipes.FieldsFromMap(obj)); err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to update recipe", err.Error())
 		return
 	}
@@ -194,9 +145,13 @@ func (a *App) putRecipeTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	obj, _ := asMap(body)
-	raw, isArray := obj["tagIds"].([]any)
-	if obj == nil || !isArray {
+	if obj == nil {
 		writeError(w, http.StatusBadRequest, "tagIds must be an array of numbers", "tagIds must be an array of numbers")
+		return
+	}
+	ids, err := recipes.TagIDsFrom(obj["tagIds"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error(), err.Error())
 		return
 	}
 	if _, err := recipes.Get(db, id); err == sql.ErrNoRows {
@@ -205,15 +160,6 @@ func (a *App) putRecipeTags(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to update recipe tags", "Failed to update recipe tags")
 		return
-	}
-	var ids []int
-	for _, item := range raw {
-		if n, ok := numberOf(item); ok {
-			ids = append(ids, int(n))
-		}
-	}
-	if ids == nil {
-		ids = []int{}
 	}
 	if err := recipes.SetTags(db, id, ids); err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to update recipe tags", "Failed to update recipe tags")
@@ -409,88 +355,4 @@ func positiveInt(raw string) (int, bool) {
 		return 0, false
 	}
 	return n, true
-}
-
-func parseIngredients(raw any) *[]recipes.Ingredient {
-	items, ok := raw.([]any)
-	out := []recipes.Ingredient{}
-	if !ok {
-		return &out
-	}
-	for _, item := range items {
-		obj, _ := item.(map[string]any)
-		out = append(out, recipes.NewIngredient(asLooseString(obj["amount"]), asLooseString(obj["unit"]), asLooseString(obj["item"])))
-	}
-	return &out
-}
-
-func parseStringList(raw any, nilOnBad bool) *[]string {
-	items, ok := raw.([]any)
-	out := []string{}
-	if !ok {
-		if nilOnBad {
-			return &out
-		}
-		return &out
-	}
-	for _, item := range items {
-		out = append(out, asLooseString(item))
-	}
-	return &out
-}
-
-func asLooseString(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case nil:
-		return ""
-	case json.Number:
-		return t.String()
-	default:
-		return ""
-	}
-}
-
-func coerceTime(v any) *int {
-	if v == nil {
-		return nil
-	}
-	if s, ok := v.(string); ok && s == "" {
-		return nil
-	}
-	text := asLooseString(v)
-	if text == "" {
-		if n, ok := numberOf(v); ok {
-			text = strconv.FormatFloat(n, 'f', -1, 64)
-		}
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
-	}
-	i := 0
-	if text[0] == '+' || text[0] == '-' {
-		i = 1
-	}
-	j := i
-	for j < len(text) && text[j] >= '0' && text[j] <= '9' {
-		j++
-	}
-	if j == i {
-		return nil
-	}
-	n, err := strconv.Atoi(text[:j])
-	if err != nil || n == 0 {
-		return nil
-	}
-	return &n
-}
-
-func emptyAsNil(v any) *string {
-	s, ok := v.(string)
-	if !ok || s == "" {
-		return nil
-	}
-	return &s
 }

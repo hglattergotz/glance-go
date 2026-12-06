@@ -58,6 +58,42 @@ func TestPagesAndHealth(t *testing.T) {
 	}
 }
 
+func TestLLMsTxt(t *testing.T) {
+	app := openTestApp(t)
+	h := NewHandler(app)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/llms.txt", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+		t.Fatalf("content type %q", rec.Header().Get("Content-Type"))
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"glance recipe search",
+		"POST /api/recipe/json",
+		"does not call OpenAI",
+		"tagIds",
+		"one transaction",
+		"JOY OF COOKING STYLE",
+		recipesPromptMarker(),
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("llms.txt missing %q", want)
+		}
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/llms.txt", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /llms.txt %d", rec.Code)
+	}
+}
+
+func recipesPromptMarker() string {
+	return "IMPORTANT: Return ONLY the JSON object"
+}
+
 func TestServeAndStop(t *testing.T) {
 	app := openTestApp(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

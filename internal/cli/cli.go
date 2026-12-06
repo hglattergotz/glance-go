@@ -23,6 +23,7 @@ import (
 	"github.com/hglattergotz/glance-go/internal/health"
 	"github.com/hglattergotz/glance-go/internal/imageproc"
 	"github.com/hglattergotz/glance-go/internal/jsonx"
+	"github.com/hglattergotz/glance-go/internal/recipes"
 	"github.com/hglattergotz/glance-go/internal/server"
 	"github.com/hglattergotz/glance-go/internal/version"
 )
@@ -34,11 +35,11 @@ const (
 
 // Main runs glance with args and returns the process exit code.
 func Main(args []string, stdout, stderr io.Writer) int {
-	return mainEnv(args, stdout, stderr, os.Getenv)
+	return mainEnv(args, os.Stdin, stdout, stderr, os.Getenv)
 }
 
-func mainEnv(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
-	if err := run(args, stdout, stderr, getenv); err != nil {
+func mainEnv(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
+	if err := run(args, stdin, stdout, stderr, getenv); err != nil {
 		var usage *UsageError
 		if errors.As(err, &usage) {
 			fmt.Fprintf(stderr, "glance: %s\n", usage.Error())
@@ -76,6 +77,10 @@ var commands = []command{
 	{name: "geocode retry", words: []string{"geocode", "retry"}, summary: "Retry pending photo geocodes"},
 	{name: "thumbnails rebuild", words: []string{"thumbnails", "rebuild"}, summary: "Rebuild slideshow thumbnails"},
 	{name: "config validate", words: []string{"config", "validate"}, summary: "Validate config.json"},
+	{name: "recipe search", words: []string{"recipe", "search"}, summary: "Search recipes by title and body"},
+	{name: "recipe create", words: []string{"recipe", "create"}, summary: "Store a recipe from JSON"},
+	{name: "recipe update", words: []string{"recipe", "update"}, summary: "Apply a partial recipe update"},
+	{name: "recipe prompt", words: []string{"recipe", "prompt"}, summary: "Print the recipe ingestion prompt"},
 }
 
 type invocation struct {
@@ -87,9 +92,11 @@ type invocation struct {
 	timeout time.Duration
 	from    string
 	limit   int
+	file    string
+	args    []string
 }
 
-func run(args []string, stdout, stderr io.Writer, getenv func(string) string) error {
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) error {
 	inv, err := parse(args, getenv)
 	if err != nil {
 		return err
@@ -124,6 +131,15 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) er
 		return runConfigValidate(inv, stdout)
 	case "thumbnails rebuild":
 		return runThumbnails(inv, stdout)
+	case "recipe search":
+		return runRecipeSearch(inv, stdout, getenv)
+	case "recipe create":
+		return runRecipeCreate(inv, stdin, stdout, getenv)
+	case "recipe update":
+		return runRecipeUpdate(inv, stdin, stdout, getenv)
+	case "recipe prompt":
+		fmt.Fprintln(stdout, recipes.IngestionPrompt())
+		return nil
 	default:
 		return usagef("unknown command %q\nRun 'glance --help' for the command list.", inv.name)
 	}
@@ -386,6 +402,9 @@ func isHelp(s string) bool {
 }
 
 func parseFlags(name, dataDir string, args []string, getenv func(string) string) (*invocation, error) {
+	if strings.HasPrefix(name, "recipe ") {
+		return parseRecipeFlags(name, dataDir, args)
+	}
 	inv := &invocation{name: name, dataDir: dataDir}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -484,7 +503,7 @@ Commands:
 	}
 	b.WriteString(`
 Run 'glance <command> --help' for flags.
-db, geocode, thumbnails, and config take a subcommand
+db, geocode, thumbnails, config, and recipe take a subcommand
 (for example 'glance db --help').
 
   glance serve --data-dir ./data
@@ -494,6 +513,9 @@ db, geocode, thumbnails, and config take a subcommand
 }
 
 func groupHelp(group string) string {
+	if group == "recipe" {
+		return recipeGroupHelp()
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Usage:\n  glance %s <command>\n\nCommands:\n", group)
 	for _, c := range commands {
@@ -625,6 +647,66 @@ Read <data-dir>/config.json and exit 0 when it is JSON. Prints ok.
 
 Flags:
   --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
+  -h, --help       Show this help
+`
+	case "recipe search":
+		return "Usage:\n  glance recipe search [query...]\n\n" + recipes.SearchHelpBody() + `
+Flags:
+  --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
+  -h, --help       Show this help
+`
+	case "recipe create":
+		return `Usage:
+  glance recipe create [flags]
+
+Read one recipe JSON object from --file, or from stdin when --file is omitted, and store it.
+This command does not fetch a URL and does not call OpenAI.
+
+Primary path: write the recipe into <data-dir>/glance.db (default directory "data", or $GLANCE_DATA_DIR).
+$DATABASE_PATH overrides the database file. Pass --url http://127.0.0.1:3012 to POST the same JSON to that server's /api/recipe/json instead.
+
+The ingestion prompt is printed by "glance recipe prompt". Follow it when turning a page into this JSON.
+Do not send the page URL to POST /api/recipe/create-from-url.
+
+` + recipes.RecipeShapeHelp() + `
+Flags:
+  --file PATH      JSON file. Omit to read stdin.
+  --url URL        Server origin, for example http://127.0.0.1:3012
+  --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
+  -h, --help       Show this help
+`
+	case "recipe update":
+		return `Usage:
+  glance recipe update [flags] <id>
+
+Apply a partial JSON object to one recipe. The JSON is read from --file, or from stdin when --file is omitted.
+
+Primary path: write <data-dir>/glance.db (default directory "data", or $GLANCE_DATA_DIR).
+$DATABASE_PATH overrides the database file. Pass --url http://127.0.0.1:3012 to send the same JSON to a running server.
+Recipe fields go to PUT /api/recipe/<id>. tagIds goes to PUT /api/recipe/<id>/tags.
+With --url those are two requests. tagIds is still one transaction.
+
+` + recipes.UpdateRulesHelp() + `
+Example:
+  glance recipe update 4 --file patch.json
+
+  {"title":"Buttermilk Pancakes","tagIds":[1,2]}
+
+Flags:
+  --file PATH      JSON file. Omit to read stdin.
+  --url URL        Server origin, for example http://127.0.0.1:3012
+  --data-dir DIR   Data directory (default "data", or $GLANCE_DATA_DIR)
+  -h, --help       Show this help
+`
+	case "recipe prompt":
+		return `Usage:
+  glance recipe prompt [flags]
+
+Print the recipe ingestion prompt. Follow that text when turning a page into the JSON that "glance recipe create" stores.
+Do not send the page URL to Glance.
+
+Flags:
+  --data-dir DIR   Accepted so every command takes the same global flag
   -h, --help       Show this help
 `
 	default:
