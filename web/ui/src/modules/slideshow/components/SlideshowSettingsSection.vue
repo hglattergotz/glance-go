@@ -132,7 +132,7 @@
  * - Show current time toggle
  * - Upload images area
  */
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch } from 'vue'
 
 const props = defineProps({
   config: {
@@ -141,7 +141,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:config', 'images-uploaded'])
+const emit = defineEmits(['update:config'])
 
 // Settings state
 const settings = ref({
@@ -176,25 +176,6 @@ watch(() => props.config, (newConfig) => {
     }
   }
 }, { immediate: true, deep: true })
-
-// Load module config on mount if not provided via props
-onMounted(async () => {
-  if (!props.config || !props.config.displayDuration) {
-    try {
-      const moduleConfig = await $fetch('/api/config/slideshow')
-      if (moduleConfig.config) {
-        settings.value = {
-          displayDuration: moduleConfig.config.displayDuration || 10,
-          pairPortraits: moduleConfig.config.pairPortraits !== false,
-          showMetadata: moduleConfig.config.showMetadata !== false,
-          showTime: moduleConfig.config.showTime === true
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load slideshow config:', error)
-    }
-  }
-})
 
 /**
  * Update display duration
@@ -231,12 +212,8 @@ async function toggleShowTime() {
 /**
  * Save configuration
  */
-async function saveConfig() {
-  try {
-    emit('update:config', settings.value)
-  } catch (error) {
-    console.error('Failed to save slideshow config:', error)
-  }
+function saveConfig() {
+  emit('update:config', settings.value)
 }
 
 /**
@@ -307,9 +284,6 @@ async function uploadFiles(files) {
     if (response.errors) {
       uploadErrors.value = response.errors
     }
-    
-    // Notify parent that images were uploaded
-    emit('images-uploaded')
   } catch (error) {
     console.error('Failed to upload files:', error)
     uploadErrors.value = ['Failed to upload files. Please try again.']

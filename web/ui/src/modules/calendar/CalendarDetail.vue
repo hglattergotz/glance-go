@@ -20,10 +20,8 @@
           :start-week-on-sunday="startOnSunday"
           class="vuecal--dark"
           @cell-click="handleCellClick"
-          @ready="onCalendarReady"
           @update:viewDate="handleViewDateUpdate"
           @event-click="handleEventClick"
-          ref="vueCalRef"
         >
           <!-- Custom title for week view - shows date range instead of "Week 52" -->
           <template #title.week="view">
@@ -110,7 +108,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { format, parseISO, startOfWeek, endOfWeek, isWithinInterval } from 'date-fns'
 import { VueCal } from 'vue-cal'
-import { calendarStartsWeekOnSunday, calendarUsesTwelveHour } from '~/utils/calendarView'
+import { calendarStartsWeekOnSunday, calendarUsesTwelveHour, mergeEventWindow } from '~/utils/calendarView'
 
 const { config: appConfig } = useGlanceConfig()
 
@@ -128,9 +126,7 @@ const events = ref([])
 const today = ref(new Date())
 const weekStart = ref(new Date())
 const weekEnd = ref(new Date())
-const vueCalRef = ref(null)
 const selectedEvent = ref(null)
-const isRefreshing = ref(false)
 
 // Computed property for two-way binding with VueCal's selected-date
 // VueCal expects a string in 'YYYY-MM-DD' format
@@ -170,10 +166,6 @@ const handleViewDateUpdate = (newViewDate) => {
   }
 }
 
-// Vue-Cal configuration
-const weekStartsOn = computed(() => props.config.weekStartDay === 'monday' ? 1 : 0)
-const locale = ref('en')
-
 // Fixed time range: 6 AM to 10 PM (16 hours)
 // Using fixed values for consistent display without scrolling
 // Note: time-to is exclusive, so 22*60 shows the 9 PM slot
@@ -187,17 +179,6 @@ const formatWeekTitle = (start, end) => {
   const endStr = format(end, 'MMM d, yyyy')
   return `${startStr} - ${endStr}`
 }
-
-// Dark theme configuration
-const theme = ref({
-  primary: '#3b82f6',
-  secondary: '#1f2937',
-  tertiary: '#374151',
-  light: '#6b7280',
-  dark: '#111827',
-  medium: '#4b5563',
-  mediumlight: '#9ca3af'
-})
 
 // Calculate text color for good contrast against background
 const getTextColorForBackground = (backgroundColor) => {
@@ -295,9 +276,9 @@ const vueCalEvents = computed(() => {
     .filter(Boolean)
 })
 
-const fetchEvents = async (requestedDate = null, forceRefresh = false) => {
+const fetchEvents = async (requestedDate = null) => {
   try {
-    // Build query parameters - request events for a wider range (2 weeks) to cover navigation
+    // Request two weeks so navigation to the next week is already filled
     const queryParams = { weeks: 2 }
     if (requestedDate) {
       queryParams.date = requestedDate.toISOString()
@@ -306,138 +287,7 @@ const fetchEvents = async (requestedDate = null, forceRefresh = false) => {
     const response = await $fetch('/api/calendar/events', {
       query: queryParams
     })
-    const newEvents = response.events || []
-    
-    console.log('CalendarDetail: Raw API response - total events:', newEvents.length)
-    
-    // Merge new events with existing instead of replacing
-    // This prevents losing events when navigating between date ranges
-    if (forceRefresh) {
-      // Force refresh clears the cache and uses only new events
-      events.value = newEvents
-      console.log('CalendarDetail: Force refresh - replaced all events')
-    } else {
-      // Merge: use event ID as key, newer events take precedence
-      const existingMap = new Map(events.value.map(e => [e.id, e]))
-      newEvents.forEach(e => existingMap.set(e.id, e))
-      events.value = Array.from(existingMap.values())
-      console.log('CalendarDetail: Merged events - total after merge:', events.value.length)
-    }
-    
-    console.log('CalendarDetail: Events in cache:', events.value.length)
-    
-    // Log all events from API for debugging
-    if (events.value.length > 0) {
-      console.log('CalendarDetail: All API events:', events.value.map(e => ({
-        id: e.id,
-        title: e.title,
-        start: e.start,
-        end: e.end,
-        isAllDay: e.isAllDay
-      })))
-    }
-    
-    console.log('CalendarDetail: Fetched events:', events.value.length)
-    console.log('CalendarDetail: Visible week range:', format(weekStart.value, 'yyyy-MM-dd'), 'to', format(weekEnd.value, 'yyyy-MM-dd'))
-    console.log('CalendarDetail: VueCal events for visible range:', vueCalEvents.value.length)
-    
-    // Log filtered events in detail
-    if (vueCalEvents.value.length > 0) {
-      console.log('CalendarDetail: Filtered events details:', vueCalEvents.value.map(e => ({
-        id: e.id,
-        title: e.title,
-        start: e.start,
-        end: e.end,
-        isAllDay: e.isAllDay,
-        calendarColor: e.calendarColor
-      })))
-    }
-    console.log('CalendarDetail: Time range:', timeFrom.value, '-', timeTo.value)
-    console.log('CalendarDetail: VueCal events:', vueCalEvents.value.length)
-    if (vueCalEvents.value.length > 0) {
-      console.log('CalendarDetail: All VueCal events:', vueCalEvents.value.map(e => ({
-        id: e.id,
-        title: e.title,
-        start: e.start,
-        end: e.end,
-        allDay: e.allDay,
-        backgroundColor: e.backgroundColor,
-        color: e.color,
-        calendarColor: events.value.find(ev => ev.id === e.id)?.calendarColor,
-        class: e.class
-      })))
-      
-      // Log to verify background colors are being passed correctly
-      console.log('CalendarDetail: First event background color:', vueCalEvents.value[0]?.backgroundColor)
-      // Check for visible week range events
-      const visibleStartStr = format(weekStart.value, 'yyyy-MM-dd')
-      const visibleEndStr = format(weekEnd.value, 'yyyy-MM-dd')
-      const visibleEvents = vueCalEvents.value.filter(e => {
-        if (e.allDay) {
-          return e.start >= visibleStartStr && e.start <= visibleEndStr
-        }
-        // Handle both Date objects and strings
-        if (e.start instanceof Date) {
-          const eventDateStr = format(e.start, 'yyyy-MM-dd')
-          return eventDateStr >= visibleStartStr && eventDateStr <= visibleEndStr
-        }
-        if (typeof e.start === 'string') {
-          const eventDateStr = e.start.split(' ')[0] // Get date part from 'YYYY-MM-DD HH:mm'
-          return eventDateStr >= visibleStartStr && eventDateStr <= visibleEndStr
-        }
-        return false
-      })
-      console.log('CalendarDetail: Visible week range events in vueCalEvents:', visibleEvents.length)
-      if (visibleEvents.length > 0) {
-        console.log('CalendarDetail: Visible week range events:', visibleEvents.map(e => ({
-          title: e.title,
-          start: e.start,
-          end: e.end,
-          allDay: e.allDay
-        })))
-        
-        // Check for overlapping events (events that start at the same time)
-        const eventsByStartTime = {}
-        visibleEvents.forEach(e => {
-          if (!e.allDay && e.start) {
-            const startTime = typeof e.start === 'string' ? e.start.split(' ')[1] : format(parseISO(e.start), 'HH:mm')
-            if (!eventsByStartTime[startTime]) {
-              eventsByStartTime[startTime] = []
-            }
-            eventsByStartTime[startTime].push(e)
-          }
-        })
-        
-        Object.keys(eventsByStartTime).forEach(time => {
-          if (eventsByStartTime[time].length > 1) {
-            console.log(`CalendarDetail: Found ${eventsByStartTime[time].length} overlapping events at ${time}:`, eventsByStartTime[time].map(e => e.title))
-          }
-        })
-        
-        // Specific check for 5pm (17:00) events
-        const fivePmEvents = visibleEvents.filter(e => {
-          if (e.allDay) return false
-          if (typeof e.start === 'string') {
-            return e.start.includes('17:00') || e.start.includes('05:00 PM')
-          }
-          // Handle Date objects
-          if (e.start instanceof Date) {
-            const hours = e.start.getHours()
-            return hours === 17 || hours === 5
-          }
-          return false
-        })
-        if (fivePmEvents.length > 0) {
-          console.log(`CalendarDetail: Events at 5pm (${fivePmEvents.length}):`, fivePmEvents.map(e => ({
-            title: e.title,
-            start: e.start,
-            end: e.end
-          })))
-        } else {
-          console.log('CalendarDetail: No events found at 5pm')
-        }
-      }
-    }
+    events.value = mergeEventWindow(events.value, response)
   } catch (error) {
     console.error('Failed to fetch calendar events:', error)
   }
@@ -453,8 +303,6 @@ const handleCellClick = (cell) => {
 
 // Handle event click to show details panel
 const handleEventClick = (event, e) => {
-  console.log('CalendarDetail: Event clicked - full object:', event)
-  
   // Prevent cell click from firing
   if (e) e.stopPropagation()
   
@@ -474,25 +322,11 @@ const handleEventClick = (event, e) => {
     attendees: eventData.attendees || [],
     backgroundColor: eventData.backgroundColor || eventData.background
   }
-  
-  console.log('CalendarDetail: Selected event set:', selectedEvent.value)
 }
 
 // Close the event detail panel
 const closeEventPanel = () => {
   selectedEvent.value = null
-}
-
-// Handle manual refresh button click
-const handleRefresh = async () => {
-  console.log('CalendarDetail: Manual refresh triggered')
-  isRefreshing.value = true
-  try {
-    // Force refresh clears cache and fetches fresh data
-    await fetchEvents(null, true)
-  } finally {
-    isRefreshing.value = false
-  }
 }
 
 // Format event time for display in panel
@@ -539,52 +373,24 @@ const formatEventTime = (event) => {
   }
 }
 
-// Fetch events for the given week range
-// Always fetch when navigating - the merge logic in fetchEvents handles deduplication
-const checkAndFetchEventsForWeek = async (weekStartDate, weekEndDate) => {
-  const startStr = format(weekStartDate, 'yyyy-MM-dd')
-  const endStr = format(weekEndDate, 'yyyy-MM-dd')
-  
-  console.log('CalendarDetail: Fetching events for week:', startStr, 'to', endStr)
-  
-  // Always fetch to ensure we have complete event data for the visible range
-  // The merge logic in fetchEvents will prevent duplicate entries
-  await fetchEvents(weekStartDate)
-}
-
-const onCalendarReady = () => {
-  console.log('CalendarDetail: Vue-Cal calendar ready')
-  console.log('CalendarDetail: Time range:', timeFrom.value, '-', timeTo.value)
-  console.log('CalendarDetail: Events count:', vueCalEvents.value.length)
-  console.log('CalendarDetail: Selected date:', format(today.value, 'yyyy-MM-dd'))
-}
-
-
 // Update visible week range and check for events
 const updateVisibleWeekRange = (baseDate) => {
   if (!baseDate) return
   
-  const weekStartsOnValue = props.config.weekStartDay === 'monday' ? 1 : 0
-  const newStart = startOfWeek(baseDate, { weekStartsOn: weekStartsOnValue })
-  const newEnd = endOfWeek(baseDate, { weekStartsOn: weekStartsOnValue })
+  const weekStartsOn = startOnSunday.value ? 0 : 1
+  const newStart = startOfWeek(baseDate, { weekStartsOn })
+  const newEnd = endOfWeek(baseDate, { weekStartsOn })
   
   // Only update if the range actually changed
   const currentStartStr = format(weekStart.value, 'yyyy-MM-dd')
   const newStartStr = format(newStart, 'yyyy-MM-dd')
   
   if (currentStartStr !== newStartStr) {
-    console.log('CalendarDetail: Updating visible week range from', currentStartStr, 'to', newStartStr)
     weekStart.value = newStart
     weekEnd.value = newEnd
     // Don't update today.value here to avoid circular updates - it's already set by the v-model setter
-    
-    // Check if we need to fetch events for the new week range
-    checkAndFetchEventsForWeek(newStart, newEnd)
+    fetchEvents(newStart)
   }
-}
-
-const onViewChange = (view) => {
-  console.log('CalendarDetail: View changed to:', view)
 }
 
 // Note: We don't need a watcher on today.value anymore since handleViewDateUpdate
@@ -595,7 +401,6 @@ const onViewChange = (view) => {
 watch(() => props.config?.calendars, (newCalendars, oldCalendars) => {
   // Only fetch if calendars actually changed (not just a reference change)
   if (newCalendars && newCalendars.length > 0 && newCalendars !== oldCalendars) {
-    console.log('CalendarDetail config changed, refreshing events')
     fetchEvents()
   }
 }, { deep: false })
@@ -603,9 +408,9 @@ watch(() => props.config?.calendars, (newCalendars, oldCalendars) => {
 onMounted(() => {
   // Initialize visible week range to current week
   const now = new Date()
-  const weekStartsOnValue = props.config.weekStartDay === 'monday' ? 1 : 0
-  weekStart.value = startOfWeek(now, { weekStartsOn: weekStartsOnValue })
-  weekEnd.value = endOfWeek(now, { weekStartsOn: weekStartsOnValue })
+  const weekStartsOn = startOnSunday.value ? 0 : 1
+  weekStart.value = startOfWeek(now, { weekStartsOn })
+  weekEnd.value = endOfWeek(now, { weekStartsOn })
   today.value = now
   
   fetchEvents()
@@ -620,7 +425,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-@import 'vue-cal/style.css';
 @import './calendar.module.css';
 </style>
 
@@ -807,42 +611,5 @@ onMounted(() => {
 .slide-panel-enter-from .event-panel,
 .slide-panel-leave-to .event-panel {
   transform: translateX(100%);
-}
-
-/* Calendar refresh button */
-.calendar-refresh-btn {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  z-index: 100;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
-  padding: 0.4rem;
-  color: rgba(255, 255, 255, 0.7);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-
-.calendar-refresh-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-}
-
-.calendar-refresh-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.calendar-refresh-btn svg.spinning {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 </style>

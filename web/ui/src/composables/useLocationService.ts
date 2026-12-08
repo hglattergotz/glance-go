@@ -325,16 +325,7 @@ export function useLocationService() {
       }
     } catch (err: any) {
       addLog(`Location check FAILED: ${err.message || err}`)
-      
-      if (err.code === 1) {
-        state.value.error = 'Location access denied - check Fully Kiosk Browser settings'
-      } else if (err.code === 2) {
-        state.value.error = 'Unable to determine location'
-      } else if (err.code === 3) {
-        state.value.error = 'Location request timed out'
-      } else {
-        state.value.error = err.message || 'Location check failed'
-      }
+      state.value.error = err.message || 'Location check failed'
       
       // Still update lastCheck so we know an attempt was made
       state.value.lastCheck = new Date().toISOString()

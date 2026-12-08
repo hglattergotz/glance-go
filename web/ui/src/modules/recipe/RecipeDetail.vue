@@ -148,7 +148,6 @@ const selectedLetter = ref(null)
 const selectedTagIds = ref([])
 const selectedTimeFilter = ref(null)  // Time filter (single-select)
 const selectedRecipe = ref(null)
-const totalRecipeCount = ref(0)
 const isLightMode = ref(props.config?.lightMode ?? false)
 
 // Computed
@@ -189,11 +188,6 @@ async function loadRecipes() {
     
     recipes.value = response.recipes || []
     availableLetters.value = response.availableLetters || []
-    
-    // If no filters, this is the total count
-    if (!selectedLetter.value && selectedTagIds.value.length === 0 && selectedTimeFilter.value === null) {
-      totalRecipeCount.value = recipes.value.length
-    }
   } catch (error) {
     console.error('Failed to load recipes:', error)
   } finally {
@@ -210,22 +204,8 @@ async function loadTags() {
   }
 }
 
-async function loadTotalCount() {
-  try {
-    // Load all recipes to get total count
-    const response = await $fetch('/api/recipe')
-    totalRecipeCount.value = response.recipes?.length || 0
-  } catch (error) {
-    console.error('Failed to load total count:', error)
-  }
-}
-
 async function loadAllData() {
   await Promise.all([loadRecipes(), loadTags()])
-  // Also get total count if filters are active
-  if (selectedLetter.value || selectedTagIds.value.length > 0) {
-    await loadTotalCount()
-  }
 }
 
 // Watch for when the component becomes active (visible via swipe)
@@ -306,10 +286,8 @@ function handleClearTags() {
 async function handleRecipeSelect(recipe) {
   console.log('Recipe selected:', recipe.title)
   // Fetch fresh data from API to ensure we have the latest
-  // Use cache: 'no-store' to bypass any caching
   try {
     const response = await $fetch(`/api/recipe/${recipe.id}`, {
-      cache: 'no-store',
       headers: {
         'Cache-Control': 'no-cache'
       }

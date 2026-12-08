@@ -319,6 +319,9 @@ const resumeInactivityTimer = () => {
 // Provide navigation function and timer control for child components
 provide(SWIPE_NAVIGATION_KEY, { goToModule, resetInactivityTimer: resumeInactivityTimer, pauseInactivityTimer })
 
+// The first timer is armed before config loads, with the 300 second fallback.
+watch(() => config.value?.display?.screensaverTimeout, () => resetInactivityTimer())
+
 // Comprehensive user activity detection
 const setupActivityListeners = () => {
   const resetTimer = () => {

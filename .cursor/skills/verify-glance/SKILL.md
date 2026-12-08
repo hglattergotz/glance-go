@@ -78,7 +78,7 @@ That installs `playwright-core` with `npm ci --ignore-scripts` under `scripts/` 
 
 Stable handles on the console:
 
-- Gear: `role=button` name `Open settings`, `data-testid=settings-button`. The first paint is a gear with no name and no click handler. Wait for `Open settings`.
+- Gear: `role=button` name `Open settings`, `data-testid=settings-button`. It exists only after Vue mounts. Wait for `Open settings`.
 - Header title: `data-testid=header-title`. Text is `Clock`, `Weather`, `Calendar`, `Recipes`, `Slideshow`, or `Settings`.
 - Dev badge: `data-testid=dev-badge`, text `DEV`. Visible on `127.0.0.1` and `localhost`.
 - Tabs: `role=button` name `Navigate to Clock`, `Navigate to Weather`, `Navigate to Calendar`, `Navigate to Recipes`, `Navigate to Slideshow`. Test ids `tab-clock`, `tab-weather`, `tab-calendar`, `tab-recipe`, `tab-slideshow`.

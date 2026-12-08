@@ -13,12 +13,7 @@ import { useLocationService } from '~/composables/useLocationService'
 
 // Global app setup
 useHead({
-  title: 'Glance - Information Hub',
-  meta: [
-    { name: 'viewport', content: 'width=device-width, initial-scale=1, user-scalable=no' },
-    { name: 'apple-mobile-web-app-capable', content: 'yes' },
-    { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' }
-  ]
+  title: 'Glance - Information Hub'
 })
 
 // Initialize location service for automatic location detection

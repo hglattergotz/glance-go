@@ -50,11 +50,10 @@
 import { useLocationService } from '~/composables/useLocationService'
 
 const locationService = useLocationService()
+const { config } = useGlanceConfig()
 
-// Fetch config to check if debug mode is enabled
 // Set display.debugMode: true in config.json to show this panel
-const { data: configData } = await useFetch('/api/config')
-const isEnabled = computed(() => configData.value?.display?.debugMode === true)
+const isEnabled = computed(() => config.value?.display?.debugMode === true)
 
 // Access state.value since it's a Ref from useState
 const state = computed(() => locationService.state.value)

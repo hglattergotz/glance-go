@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, watch } from 'vue'
 
 const props = defineProps({
   config: {
@@ -67,31 +67,14 @@ watch(() => props.config, (newConfig) => {
   }
 }, { immediate: true, deep: true })
 
-// Load module config on mount if not provided via props
-onMounted(async () => {
-  if (!props.config || !props.config.timeFormat) {
-    try {
-      const moduleConfig = await $fetch('/api/config/clock')
-      if (moduleConfig.config) {
-        settings.value = {
-          timeFormat: moduleConfig.config.timeFormat || '24h',
-          showDetailView: moduleConfig.config.showDetailView ?? false
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load clock config:', error)
-    }
-  }
-})
-
 const timeFormatOptions = [
   { label: '12 Hour (AM/PM)', value: '12h' },
   { label: '24 Hour', value: '24h' }
 ]
 
-const updateTimeFormat = async (timeFormat) => {
+const updateTimeFormat = (timeFormat) => {
   settings.value.timeFormat = timeFormat
-  await saveConfig()
+  saveConfig()
 }
 
 const toggleDetailView = async () => {
@@ -120,15 +103,8 @@ const toggleDetailView = async () => {
     }
   }
   
-  await saveConfig()
+  saveConfig()
 }
 
-const saveConfig = async () => {
-  try {
-    // Emit the updated config to the parent component
-    emit('update:config', settings.value)
-  } catch (error) {
-    console.error('Failed to save clock config:', error)
-  }
-}
+const saveConfig = () => emit('update:config', settings.value)
 </script>

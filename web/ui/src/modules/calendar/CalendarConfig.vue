@@ -119,10 +119,9 @@
     <div v-if="hasUnsavedTextChanges" class="flex justify-end">
       <button 
         @click="saveSettings"
-        :disabled="saving"
-        class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+        class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
       >
-        {{ saving ? 'Saving...' : 'Save Settings' }}
+        Save Settings
       </button>
     </div>
   </div>
@@ -150,9 +149,8 @@ const settings = ref({
 })
 
 const serviceAccountJson = ref('')
-const availableCalendars = ref<Array<{id: string, name: string, color: string, enabled: boolean}>>([])
+const availableCalendars = ref<Array<{id: string, name: string, color: string}>>([])
 const loadingCalendars = ref(false)
-const saving = ref(false)
 const hasUnsavedTextChanges = ref(false)
 const isTogglingCalendar = ref(false)
 
@@ -179,20 +177,10 @@ const toggleCalendar = async (calendar: any) => {
     })
   }
   
-  // Update the local availableCalendars list to reflect the change immediately
-  const calendarIndex = availableCalendars.value.findIndex(cal => cal.id === calendar.id)
-  if (calendarIndex >= 0) {
-    availableCalendars.value[calendarIndex].enabled = !availableCalendars.value[calendarIndex].enabled
-  }
-  
   // Auto-save calendar selection immediately (iOS-style behavior)
   await saveCalendarSelection()
   
   isTogglingCalendar.value = false
-}
-
-const getSelectedCalendar = (calendarId: string) => {
-  return selectedCalendars.value.find(cal => cal.id === calendarId) || { color: '#3b82f6' }
 }
 
 const saveCalendarSelection = async () => {
@@ -212,6 +200,7 @@ const saveCalendarSelection = async () => {
     // Calendar components will refresh via the global auto-refresh mechanism
   } catch (error) {
     console.error('Failed to save calendar selection:', error)
+    alert('Failed to save settings')
   }
 }
 
@@ -227,22 +216,20 @@ const refreshCalendarList = async () => {
   
   loadingCalendars.value = true
   try {
-    const response = await $fetch('/api/calendar') as { calendars: Array<{id: string, name: string, color: string, enabled: boolean}> }
+    const response = await $fetch('/api/calendar') as { calendars: Array<{id: string, name: string, color: string}> }
     const googleCalendars = response.calendars || []
     
-    // Create a map of currently selected calendars to preserve their settings
+    // Create a map of currently selected calendars to preserve their colors
     const selectedMap = new Map()
     selectedCalendars.value.forEach(cal => {
       selectedMap.set(cal.id, cal)
     })
     
-    // Merge Google calendars with current selections, preserving enabled state and colors
     const mergedCalendars = googleCalendars.map(googleCal => {
       const existingSelection = selectedMap.get(googleCal.id)
       return {
         ...googleCal,
-        color: existingSelection?.color || googleCal.color || '#3b82f6',
-        enabled: !!existingSelection
+        color: existingSelection?.color || googleCal.color || '#3b82f6'
       }
     })
     
@@ -261,71 +248,31 @@ const refreshCalendarList = async () => {
   }
 }
 
-const updateLocalCalendarState = () => {
-  // Update the local availableCalendars list to reflect current selections
-  // without making any API calls
-  availableCalendars.value = availableCalendars.value.map(cal => {
-    const isSelected = selectedCalendars.value.some(selected => selected.id === cal.id)
-    return {
-      ...cal,
-      enabled: isSelected
+const saveSettings = () => {
+  let serviceAccount = null
+  if (serviceAccountJson.value.trim()) {
+    try {
+      serviceAccount = JSON.parse(serviceAccountJson.value)
+    } catch (error) {
+      alert('Invalid JSON format for service account')
+      return
     }
-  })
-}
-
-const saveSettings = async () => {
-  saving.value = true
-  try {
-    // Parse service account JSON if provided
-    let serviceAccount = null
-    if (serviceAccountJson.value.trim()) {
-      try {
-        serviceAccount = JSON.parse(serviceAccountJson.value)
-      } catch (error) {
-        alert('Invalid JSON format for service account')
-        return
-      }
-    }
-
-    const configData = {
-      ...settings.value,
-      serviceAccount
-    }
-
-    // Emit the updated config to trigger global refresh for text changes
-    emit('update:config', configData)
-
-    // Hide save button after successful save
-    hasUnsavedTextChanges.value = false
-  } catch (error) {
-    console.error('Failed to save settings:', error)
-    alert('Failed to save settings')
-  } finally {
-    saving.value = false
   }
+
+  emit('update:config', { ...settings.value, serviceAccount })
+  hasUnsavedTextChanges.value = false
 }
 
 onMounted(async () => {
-  try {
-    // Use props config if available, otherwise fetch from API
-    if (props.config) {
-      settings.value = props.config
-    } else {
-      const response = await $fetch('/api/config/calendar') as { config: any }
-      settings.value = response.config
-    }
-    
-    // Set service account JSON for editing
-    if (settings.value.serviceAccount) {
-      serviceAccountJson.value = JSON.stringify(settings.value.serviceAccount, null, 2)
-    }
+  // A copy, so edits here do not mutate the shared config before they are saved
+  settings.value = { ...props.config, calendars: [...(props.config?.calendars || [])] }
+  
+  // Set service account JSON for editing
+  if (settings.value.serviceAccount) {
+    serviceAccountJson.value = JSON.stringify(settings.value.serviceAccount, null, 2)
     
     // Load available calendars if we have service account configured
-    if (settings.value.serviceAccount) {
-      await refreshCalendarList()
-    }
-  } catch (error) {
-    console.error('Failed to load calendar config:', error)
+    await refreshCalendarList()
   }
 })
 </script>

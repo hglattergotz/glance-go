@@ -32,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- The gear's first paint has no accessible name and no click handler. Wait for the button named `Open settings`.
+- The gear is in the HTML only after Vue mounts. Wait for the button named `Open settings`.
 - The console treats `127.0.0.1` and `localhost` as development, so the header is orange and the `DEV` badge shows. Doctor still requires `X-Glance-Environment: production`.
 - After Clock loads, the document title is `Clock Configuration`, including while the header says `Settings`. The HTML title `Glance Management` is only the document before Vue boots.
 - The saved toast is removed after 3 seconds and is not an ARIA status. Capture it in the same command that waits for `Settings saved successfully!`.

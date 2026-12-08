@@ -11,8 +11,6 @@ export function useState<T>(key: string, init: () => T): Ref<T> {
   return created
 }
 
-export function definePageMeta(_meta?: unknown) {}
-
 type FetchOptions = {
   method?: string
   body?: unknown
@@ -65,16 +63,8 @@ export async function $fetch<T = unknown>(url: string, opts: FetchOptions = {}):
   return data as T
 }
 
-export async function useFetch(url: string) {
-  const data = ref<unknown>(null)
-  data.value = await $fetch(url)
-  return { data }
-}
-
 type HeadInput = {
   title?: string | Ref<string>
-  meta?: unknown[]
-  link?: unknown[]
 }
 
 export function useHead(input: HeadInput) {
@@ -87,8 +77,4 @@ export function useHead(input: HeadInput) {
     return
   }
   apply()
-}
-
-export function navigateTo(to: string) {
-  if (typeof window !== 'undefined') window.location.assign(to)
 }

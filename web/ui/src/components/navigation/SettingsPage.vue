@@ -8,6 +8,13 @@
     >
       ✓ Settings saved successfully!
     </div>
+    <div 
+      v-if="showErrorToast" 
+      class="fixed top-16 right-4 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg transition-all duration-300"
+      data-testid="error-toast"
+    >
+      Failed to save settings
+    </div>
 
     <!-- Loading state -->
     <div v-if="loading" class="text-center py-8" data-testid="loading-state">
@@ -74,6 +81,7 @@
 const { config, loading, saveDisplaySettings, saveModuleConfig } = useGlanceConfig()
 
 const showSuccessToast = ref(false)
+const showErrorToast = ref(false)
 
 const displaySettings = ref({
   screensaverTimeout: 300,
@@ -87,13 +95,10 @@ const timeoutOptions = [
   { label: '10 min', value: 600 }
 ]
 
-/**
- * Show success toast briefly
- */
-const showToast = () => {
-  showSuccessToast.value = true
+const flash = (toast: Ref<boolean>) => {
+  toast.value = true
   setTimeout(() => {
-    showSuccessToast.value = false
+    toast.value = false
   }, 3000)
 }
 
@@ -107,9 +112,10 @@ const selectTimeout = async (value: number) => {
     await saveDisplaySettings({
       screensaverTimeout: value
     })
-    showToast()
+    flash(showSuccessToast)
   } catch (error) {
     console.error('Failed to save screensaver timeout:', error)
+    flash(showErrorToast)
   }
 }
 
@@ -137,9 +143,10 @@ const updateScreensaverModule = async () => {
     await saveDisplaySettings({
       screensaverModule: selectedModule
     })
-    showToast()
+    flash(showSuccessToast)
   } catch (error) {
     console.error('Failed to save screensaver module:', error)
+    flash(showErrorToast)
   }
 }
 

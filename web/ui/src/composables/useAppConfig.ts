@@ -27,7 +27,6 @@ export interface AppConfig {
 // One poller for the whole page. Every caller shares these refs.
 const config = ref<AppConfig | null>(null)
 const loading = ref(true)
-const error = ref<string | null>(null)
 const isRefreshing = ref(false)
 
 let consumers = 0
@@ -37,10 +36,8 @@ let startPromise: Promise<void> | null = null
 const loadConfig = async () => {
   try {
     loading.value = true
-    error.value = null
     config.value = await $fetch<AppConfig>('/api/config')
   } catch (err) {
-    error.value = 'Failed to load configuration'
     console.error('Config loading error:', err)
   } finally {
     loading.value = false
@@ -96,26 +93,15 @@ const stopAutoRefresh = () => {
   console.log('Stopped auto-refresh')
 }
 
-const loadModuleConfig = async (moduleId: ModuleId) => {
-  try {
-    const response = await $fetch<{ module: string; config: unknown }>(`/api/config/${moduleId}`)
-    return response.config
-  } catch (err) {
-    console.error(`Failed to load ${moduleId} config:`, err)
-    return null
-  }
-}
-
+// Reload even when the save fails, so forms show what is stored rather than what was attempted.
 const saveModuleConfig = async (moduleId: ModuleId, moduleConfig: unknown) => {
   try {
     await $fetch(`/api/config/${moduleId}`, {
       method: 'POST',
       body: moduleConfig,
     })
+  } finally {
     await loadConfig()
-  } catch (err) {
-    console.error(`Failed to save ${moduleId} config:`, err)
-    throw err
   }
 }
 
@@ -125,10 +111,8 @@ const saveDisplaySettings = async (displayConfig: Partial<AppConfig['display']>)
       method: 'POST',
       body: { display: displayConfig },
     })
+  } finally {
     await loadConfig()
-  } catch (err) {
-    console.error('Failed to save display settings:', err)
-    throw err
   }
 }
 
@@ -150,10 +134,6 @@ const getModuleById = (id: ModuleId) => {
     ...moduleRegistry[id],
     config: config.value.modules[id],
   }
-}
-
-const isModuleEnabled = (id: ModuleId) => {
-  return config.value?.modules[id]?.enabled ?? false
 }
 
 const getScreensaverModule = () => {
@@ -180,25 +160,10 @@ export const useGlanceConfig = () => {
   return {
     config,
     loading: readonly(loading),
-    error: readonly(error),
-    isRefreshing: readonly(isRefreshing),
-    loadConfig,
-    refreshConfig,
-    startAutoRefresh: (intervalMs?: number) => {
-      stopAutoRefresh()
-      const ms = intervalMs && intervalMs > 0 ? intervalMs : refreshIntervalMs()
-      if (consumers <= 0) return
-      timer = setInterval(() => {
-        void refreshConfig()
-      }, ms)
-    },
-    stopAutoRefresh,
-    loadModuleConfig,
     saveModuleConfig,
     saveDisplaySettings,
     getEnabledModules,
     getModuleById,
-    isModuleEnabled,
     getScreensaverModule,
     isFeatureEnabled,
   }

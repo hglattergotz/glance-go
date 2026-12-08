@@ -35,26 +35,6 @@ export const formatTime = (date: Date, timeFormat: TimeFormat): string => {
 }
 
 /**
- * Format a Date to time and period separately (useful for styled displays)
- * @param date - The date to format
- * @param timeFormat - '12h' or '24h'
- * @returns Object with time and period strings
- */
-export const formatTimeWithPeriod = (date: Date, timeFormat: TimeFormat): { time: string; period: string } => {
-  if (timeFormat === '24h') {
-    return {
-      time: format(date, 'HH:mm'),
-      period: ''
-    }
-  } else {
-    return {
-      time: format(date, 'h:mm'),
-      period: format(date, 'a')
-    }
-  }
-}
-
-/**
  * Format a Date to just the hour (useful for hourly forecast displays)
  * @param date - The date to format
  * @param timeFormat - '12h' or '24h'
@@ -64,21 +44,6 @@ export const formatHour = (date: Date, timeFormat: TimeFormat): string => {
   return timeFormat === '24h'
     ? format(date, 'HH:mm')
     : format(date, 'ha').toLowerCase()
-}
-
-/**
- * Format an ISO date string to a time string
- * @param isoString - ISO date string (e.g., "2024-01-15T14:30:00")
- * @param timeFormat - '12h' or '24h'
- * @returns Formatted time string, or empty string if parsing fails
- */
-export const formatISOTime = (isoString: string, timeFormat: TimeFormat): string => {
-  try {
-    const date = parseISO(isoString)
-    return formatTime(date, timeFormat)
-  } catch {
-    return ''
-  }
 }
 
 /**

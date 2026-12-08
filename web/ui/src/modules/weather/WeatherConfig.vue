@@ -49,8 +49,6 @@
 </template>
 
 <script setup lang="ts">
-import type { WeatherConfig } from './config'
-
 const props = defineProps({
   config: {
     type: Object,
@@ -60,77 +58,25 @@ const props = defineProps({
 
 const emit = defineEmits(['update:config'])
 
-// Local state
-const settings = ref<WeatherConfig>({
-  enabled: true,
-  tile: 'small-2',
-  units: 'imperial',
-  location: {
-    latitude: 0,
-    longitude: 0,
-    city: '',
-    state: '',
-    country: '',
-    lastUpdated: ''
-  },
-  cache: {
-    ttlMinutes: 60
-  }
+// Only the fields this form edits. POST /api/config/weather replaces each top-level key it receives.
+const settings = ref({
+  units: 'imperial' as 'imperial' | 'metric',
+  cache: { ttlMinutes: 60 } as Record<string, unknown>
 })
 
-
-// Initialize settings from props
-onMounted(() => {
-  if (props.config) {
-    settings.value = {
-      ...settings.value,
-      ...props.config,
-      location: {
-        ...settings.value.location,
-        ...(props.config.location || {})
-      },
-      cache: {
-        ...settings.value.cache,
-        ...(props.config.cache || {})
-      }
-    }
-  }
-})
-
-// Watch for config changes from parent
 watch(() => props.config, (newConfig) => {
-  if (newConfig) {
-    settings.value = {
-      ...settings.value,
-      ...newConfig,
-      location: {
-        ...settings.value.location,
-        ...(newConfig.location || {})
-      },
-      cache: {
-        ...settings.value.cache,
-        ...(newConfig.cache || {})
-      }
-    }
+  settings.value = {
+    units: newConfig?.units || 'imperial',
+    cache: { ttlMinutes: 60, ...(newConfig?.cache || {}) }
   }
-}, { deep: true })
+}, { immediate: true, deep: true })
 
-// Set temperature units
-const setUnits = async (units: 'imperial' | 'metric') => {
+const setUnits = (units: 'imperial' | 'metric') => {
   settings.value.units = units
-  await saveSettings()
+  saveSettings()
 }
 
-// Save all settings
-const saveSettings = async () => {
-  try {
-    await $fetch('/api/config/weather', {
-      method: 'POST',
-      body: settings.value
-    })
-    emit('update:config', settings.value)
-  } catch (err: any) {
-    console.error('Failed to save settings:', err)
-  }
+const saveSettings = () => {
+  emit('update:config', { units: settings.value.units, cache: { ...settings.value.cache } })
 }
 </script>

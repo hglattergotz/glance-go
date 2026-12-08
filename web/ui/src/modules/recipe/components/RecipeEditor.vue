@@ -77,12 +77,6 @@
             v-else-if="activeScreen === 'notes'"
             :editor-state="editorState"
           />
-          
-          <!-- Placeholder for other screens - will be implemented in later tasks -->
-          <div v-else class="placeholder-screen">
-            <p class="placeholder-text">{{ getScreenLabel(activeScreen) }} Screen</p>
-            <p class="placeholder-hint">Content will be implemented in subsequent tasks</p>
-          </div>
         </div>
       </main>
 
@@ -289,11 +283,6 @@ const tabs: TabItem[] = [
 ]
 
 // Methods
-function getScreenLabel(screen: EditorScreen): string {
-  const tab = tabs.find(t => t.id === screen)
-  return tab?.label || screen
-}
-
 function handleClose() {
   if (hasUnsavedChanges.value) {
     showDiscardDialog.value = true
@@ -323,12 +312,6 @@ async function handleSave() {
 // Lifecycle
 onMounted(() => {
   loadRecipe()
-})
-
-// Expose state for child components (will be used in later tasks)
-defineExpose({
-  editorState,
-  activeScreen
 })
 </script>
 
@@ -460,28 +443,6 @@ defineExpose({
 
 .screen-content {
   height: 100%;
-}
-
-.placeholder-screen {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  gap: 8px;
-  padding: 24px;
-}
-
-.placeholder-text {
-  font-size: 1.25rem;
-  color: var(--dark-text, white);
-  margin: 0;
-}
-
-.placeholder-hint {
-  font-size: 0.875rem;
-  color: var(--dark-text-secondary, rgba(255, 255, 255, 0.5));
-  margin: 0;
 }
 
 /* Bottom tab navigation */

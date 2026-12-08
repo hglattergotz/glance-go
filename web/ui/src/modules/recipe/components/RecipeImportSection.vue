@@ -153,20 +153,21 @@ async function handleUpload(files: File[]) {
       body: formData
     })
     
+    // Keep OCR text from images. A text file is uploaded again, because the
+    // server stores an extractedText import as source_type image.
+    const isTextUpload = files.some(file => file.name.toLowerCase().endsWith('.txt'))
+    if (!isTextUpload) {
+      extractedText.value = detectionResponse.detection?.extractedText || null
+    }
+    
     if (detectionResponse.detection?.multipleRecipes) {
       // Multiple recipes found - show selection modal
       detectedRecipes.value = detectionResponse.detection.recipes
-      extractedText.value = detectionResponse.detection.extractedText || null
       processing.value = false
       return
     }
     
     // Single recipe - proceed with extraction
-    // Store extracted text if available (from image OCR)
-    if (detectionResponse.detection?.extractedText) {
-      extractedText.value = detectionResponse.detection.extractedText
-    }
-    
     await extractRecipe(detectionResponse.detection?.recipes?.[0]?.title)
   } catch (error: any) {
     console.error('Upload failed:', error)

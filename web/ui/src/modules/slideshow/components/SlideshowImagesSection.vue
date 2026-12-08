@@ -187,16 +187,6 @@ async function deleteSelected() {
     deleting.value = false
   }
 }
-
-/**
- * Refresh images (called from parent when new images are uploaded)
- */
-function refresh() {
-  loadImages()
-}
-
-// Expose refresh method to parent
-defineExpose({ refresh })
 </script>
 
 <style scoped>

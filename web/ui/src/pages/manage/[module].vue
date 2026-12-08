@@ -12,6 +12,12 @@
     >
       ✓ Settings saved successfully!
     </div>
+    <div 
+      v-if="showErrorToast" 
+      class="fixed top-16 right-4 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg transition-all duration-300"
+    >
+      Failed to save settings
+    </div>
 
     <!-- Loading state -->
     <div v-if="loading" class="bg-dark-surface rounded-lg shadow-md p-6 border border-dark-border">
@@ -41,12 +47,8 @@
           v-if="activeSlideshowSubTab === 'settings'" 
           :config="moduleConfig?.config" 
           @update:config="saveModuleConfig"
-          @images-uploaded="refreshSlideshowImages"
         />
-        <SlideshowImagesSection 
-          v-else-if="activeSlideshowSubTab === 'images'"
-          ref="slideshowImagesRef"
-        />
+        <SlideshowImagesSection v-else-if="activeSlideshowSubTab === 'images'" />
       </template>
       
       <!-- Other module configs -->
@@ -96,23 +98,24 @@ import SlideshowImagesSection from '~/modules/slideshow/components/SlideshowImag
 import type { RecipeTab } from '~/components/navigation/RecipeSubTabs.vue'
 import type { SlideshowTab } from '~/components/navigation/SlideshowSubTabs.vue'
 
-definePageMeta({
-  layout: 'manage'
-})
-
 const route = useRoute()
 const { getModuleById, loading, saveModuleConfig: saveModuleConfigAPI } = useGlanceConfig()
 
 const showSuccessToast = ref(false)
+const showErrorToast = ref(false)
+
+const flash = (toast: Ref<boolean>) => {
+  toast.value = true
+  setTimeout(() => {
+    toast.value = false
+  }, 3000)
+}
 
 // Inject sub-tab state from layout
 const recipeSubTab = inject<Ref<RecipeTab>>('recipeSubTab')
 const slideshowSubTab = inject<Ref<SlideshowTab>>('slideshowSubTab')
 const activeRecipeSubTab = computed(() => recipeSubTab?.value ?? 'import')
 const activeSlideshowSubTab = computed(() => slideshowSubTab?.value ?? 'settings')
-
-// Reference to slideshow images section for refreshing after upload
-const slideshowImagesRef = ref<InstanceType<typeof SlideshowImagesSection> | null>(null)
 
 const moduleId = computed(() => {
   const param = route.params.module
@@ -127,23 +130,11 @@ const moduleConfig = computed(() => {
 const saveModuleConfig = async (newConfig: Record<string, unknown>) => {
   try {
     await saveModuleConfigAPI(moduleId.value, newConfig)
-    console.log('Module configuration saved successfully!')
-    
-    // Show success toast
-    showSuccessToast.value = true
-    setTimeout(() => {
-      showSuccessToast.value = false
-    }, 3000)
+    flash(showSuccessToast)
   } catch (error) {
     console.error('Failed to save module configuration:', error)
+    flash(showErrorToast)
   }
-}
-
-/**
- * Refresh slideshow images after upload
- */
-const refreshSlideshowImages = () => {
-  slideshowImagesRef.value?.refresh()
 }
 
 // Set page title based on module

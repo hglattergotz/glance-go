@@ -43,18 +43,13 @@ const props = defineProps({
 
     const timeFormat = computed(() => props.config?.timeFormat || '24h')
     
-    const formattedDateString = computed(() => {
-      const now = new Date()
-      const dayOfWeek = now.toLocaleDateString('en-US', { weekday: 'long' })
-      const month = now.toLocaleDateString('en-US', { month: 'long' })
-      const day = now.getDate()
-      const year = now.getFullYear()
-      
-      return `${dayOfWeek}, ${month} ${day}, ${year}`
-    })
+    const formattedDateString = ref('')
 
     const updateDateTime = () => {
       const now = new Date()
+      const dayOfWeek = now.toLocaleDateString('en-US', { weekday: 'long' })
+      const month = now.toLocaleDateString('en-US', { month: 'long' })
+      formattedDateString.value = `${dayOfWeek}, ${month} ${now.getDate()}, ${now.getFullYear()}`
       
       if (timeFormat.value === '24h') {
         // 24-hour format - ensure 2-digit hours

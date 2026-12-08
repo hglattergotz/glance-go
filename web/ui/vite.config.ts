@@ -12,14 +12,7 @@ export default defineConfig({
         'vue',
         'vue-router',
         {
-          '~/shims/nuxt': [
-            '$fetch',
-            'useHead',
-            'useFetch',
-            'useState',
-            'definePageMeta',
-            'navigateTo',
-          ],
+          '~/shims/nuxt': ['$fetch', 'useHead', 'useState'],
         },
       ],
       dirs: ['src/composables'],
