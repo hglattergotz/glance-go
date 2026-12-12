@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hglattergotz/glance-go/internal/version"
 )
 
 func TestServeHTTPOK(t *testing.T) {
@@ -36,6 +38,49 @@ func TestServeHTTPOK(t *testing.T) {
 	}
 	if _, err := time.Parse(time.RFC3339, body.Timestamp); err != nil {
 		t.Fatalf("timestamp %q: %v", body.Timestamp, err)
+	}
+}
+
+func TestWriteReportsBuildIdentity(t *testing.T) {
+	origV, origC := version.Version, version.Commit
+	t.Cleanup(func() {
+		version.Version = origV
+		version.Commit = origC
+	})
+
+	version.Version = "1.2.3-test"
+	version.Commit = ""
+	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	rec := httptest.NewRecorder()
+	Write(rec, req, true, "production")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"version":"1.2.3-test"`) || !strings.Contains(rec.Body.String(), `"commit":""`) {
+		t.Fatalf("empty commit %d %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"status":"ok"`) || !strings.Contains(rec.Body.String(), `"database":"ok"`) || !strings.Contains(rec.Body.String(), `"environment":"production"`) {
+		t.Fatalf("existing fields dropped %s", rec.Body.String())
+	}
+
+	version.Commit = "0123456789abcdef0123456789abcdef01234567"
+	rec = httptest.NewRecorder()
+	Write(rec, req, false, "production")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status %d", rec.Code)
+	}
+	var body struct {
+		Status      string            `json:"status"`
+		Version     string            `json:"version"`
+		Commit      string            `json:"commit"`
+		Environment string            `json:"environment"`
+		Checks      map[string]string `json:"checks"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Status != "degraded" || body.Checks["database"] != "error" || body.Environment != "production" {
+		t.Fatalf("degraded body %+v", body)
+	}
+	if body.Version != "1.2.3-test" || body.Commit != "0123456789abcdef0123456789abcdef01234567" {
+		t.Fatalf("identity %+v", body)
 	}
 }
 

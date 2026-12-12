@@ -5,7 +5,8 @@ package version
 // Version is the release label. The default is the local-development build.
 var Version = "dev"
 
-// Commit is an optional short git hash.
+// Commit is the git SHA baked in with -ldflags -X.
+// scripts/deploy-nas sets the full SHA. A local build leaves it empty.
 var Commit = ""
 
 // String returns the version, and the commit in parentheses when one was set.

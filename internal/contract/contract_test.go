@@ -239,7 +239,15 @@ func assertHealth(t *testing.T, got *httptest.ResponseRecorder, c recordedCase) 
 	if env != "production" {
 		t.Fatalf("environment %q", env)
 	}
+	if _, ok := goBody["version"].(string); !ok {
+		t.Fatal("health missing version")
+	}
+	if _, ok := goBody["commit"].(string); !ok {
+		t.Fatal("health missing commit")
+	}
 	delete(goBody, "environment")
+	delete(goBody, "version")
+	delete(goBody, "commit")
 	scrub(goBody)
 	scrub(nodeBody)
 	if d := collectDiffs(nodeBody, goBody); len(d) > 0 {

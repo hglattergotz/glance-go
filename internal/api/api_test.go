@@ -57,8 +57,9 @@ func TestHealthDegradedWhenDatabaseClosed(t *testing.T) {
 func TestHealthOK(t *testing.T) {
 	app := openApp(t)
 	rec := call(app, http.MethodGet, "/api/health", "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"database":"ok"`) || !strings.Contains(rec.Body.String(), `"environment":"production"`) {
-		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `"database":"ok"`) || !strings.Contains(body, `"environment":"production"`) || !strings.Contains(body, `"version":`) || !strings.Contains(body, `"commit":`) {
+		t.Fatalf("%d %s", rec.Code, body)
 	}
 }
 

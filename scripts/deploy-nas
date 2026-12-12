@@ -90,8 +90,15 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${root}"
 
 version="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
-git_hash="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+# Full SHA: GIT_HASH, the image tag, and org.opencontainers.image.revision match.
+git_hash="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 build_time="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+image_name="${IMAGE_REF%:*}"
+sha_ref="${image_name}:${git_hash}"
+image_tags="-t $(q "${IMAGE_REF}")"
+if [ "${sha_ref}" != "${IMAGE_REF}" ]; then
+  image_tags="${image_tags} -t $(q "${sha_ref}")"
+fi
 
 echo "deploying glance-go ${version} (${git_hash}) to ${NAS_HOST}:${NAS_DIR}"
 echo "  ggvault, port ${HOST_PORT}, platform ${PLATFORM}"
@@ -150,7 +157,7 @@ services:
 EOF
 
 echo "==> building ${PLATFORM} image on the NAS"
-nas "cd $(q "${NAS_DIR}") && DOCKER_BUILDKIT=1 ${NAS_DOCKER} build ${BUILD_CACHE_FLAG} --platform ${PLATFORM} --build-arg VERSION=$(q "${version}") --build-arg GIT_HASH=$(q "${git_hash}") -t $(q "${IMAGE_REF}") ."
+nas "cd $(q "${NAS_DIR}") && DOCKER_BUILDKIT=1 ${NAS_DOCKER} build ${BUILD_CACHE_FLAG} --platform ${PLATFORM} --build-arg VERSION=$(q "${version}") --build-arg GIT_HASH=$(q "${git_hash}") --label $(q "org.opencontainers.image.revision=${git_hash}") ${image_tags} ."
 
 echo "==> starting"
 nas "cd $(q "${NAS_DIR}") && COMPOSE_PROJECT_NAME=glance-go ${NAS_DOCKER} compose up -d --remove-orphans"

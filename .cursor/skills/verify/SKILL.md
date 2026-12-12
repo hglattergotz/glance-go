@@ -17,7 +17,7 @@ Expect every package to pass. `web/ui/node_modules` has to be present because `g
 cd web/ui && npm ci
 ```
 
-The contract fixture is `internal/contract/testdata/node-contract.json`. `go test ./internal/contract` replays it against the Go server. Google Weather, Geocoding, and OpenAI are stubbed from `internal/contract/testdata/upstream.json` on both sides. The test does not start Node and does not call Google or OpenAI. `internal/contract/testdata/divergences.json` lists the Go behaviors that stay different from the recording: stored equipment and notes, URL `source_type`, no mock calendar events, tag names that contain commas, and the health `environment` field. Thumbnail bytes are not required to match. Timestamps are ignored. Node's extra `error` and `url` keys on error bodies are ignored.
+The contract fixture is `internal/contract/testdata/node-contract.json`. `go test ./internal/contract` replays it against the Go server. Google Weather, Geocoding, and OpenAI are stubbed from `internal/contract/testdata/upstream.json` on both sides. The test does not start Node and does not call Google or OpenAI. `internal/contract/testdata/divergences.json` lists the Go behaviors that stay different from the recording: stored equipment and notes, URL `source_type`, no mock calendar events, tag names that contain commas, and the health `environment`, `version`, and `commit` fields. Thumbnail bytes are not required to match. Timestamps are ignored. Node's extra `error` and `url` keys on error bodies are ignored.
 
 A body that is not multipart is HTTP 400. `POST /api/slideshow/upload` says `No files provided`. `POST /api/recipe/create` says `No file provided`. Both use statusMessage `Server Error`. A tag name shorter than 2 characters, a gif on recipe create, and a recipe URL body with no `url` also use statusMessage `Server Error`, with the handler text in `message`. A created or renamed tag, and a suggested tag created by the first import, include `recipeCount`, the same field as `GET /api/recipe/tags`. A suggested tag that already exists omits `recipeCount`.
 
@@ -65,6 +65,8 @@ curl -fsS http://127.0.0.1:3012/manage | grep -q "<title>Glance Management</titl
 curl -fsS http://127.0.0.1:3012/manage/clock | grep -q 'id="app"'
 curl -fsS http://127.0.0.1:3012/api/health | grep -q '"status":"ok"'
 curl -fsS http://127.0.0.1:3012/api/health | grep -q '"database":"ok"'
+curl -fsS http://127.0.0.1:3012/api/health | grep -q '"version":'
+curl -fsS http://127.0.0.1:3012/api/health | grep -q '"commit":'
 ```
 
 `/` is the wall display and `/manage` is the console. Both are the Vite build of the Vue screens, not placeholders. The display bundle includes "No module assigned". The console bundle includes "Module Not Found" and "Settings saved successfully". Calendar week and day grids receive `weekStartDay` (`start-week-on-sunday`) and the clock `timeFormat` (`twelve-hour`). Each page polls `GET /api/config` from one shared timer, using `display.autoRefreshInterval` or 5000 ms.
