@@ -9,10 +9,14 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/hglattergotz/glance-go/internal/version"
 )
 
 // Write answers GET /api/health.
-// databaseOK false is HTTP 503 with status degraded. The body always has checks.database.
+// databaseOK false is HTTP 503 with status degraded. The body always has
+// checks.database, version, and commit. version and commit are the build
+// identity from internal/version (ldflags -X). commit is empty on a local build.
 func Write(w http.ResponseWriter, r *http.Request, databaseOK bool, environment string) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
@@ -33,6 +37,8 @@ func Write(w http.ResponseWriter, r *http.Request, databaseOK bool, environment 
 		"checks": map[string]string{
 			"database": check,
 		},
+		"version": version.Version,
+		"commit":  version.Commit,
 	}
 	if environment != "" {
 		body["environment"] = environment
