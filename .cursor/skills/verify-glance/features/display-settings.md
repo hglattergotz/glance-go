@@ -38,6 +38,6 @@ Preconditions:
 - The saved toast is removed after 3 seconds and is not an ARIA status. Capture it in the same command that waits for `Settings saved successfully!`.
 - The selected timeout uses class `bg-blue-500`. The buttons do not set `aria-pressed`.
 - A reload closes Settings, because that screen is not a route. Open the gear again.
-- The timeout choices are `3 min`, `5 min`, `7 min`, and `10 min`. The shortest wait is 3 minutes, so the screensaver does not start during this drive.
+- The timeout choices are `3 min`, `5 min`, `7 min`, and `10 min`. This journey stays on the console. The idle timer runs on the wall, so the screensaver does not start during this drive.
 - Choosing `Clock` as the screensaver turns on the clock detail view when it was off. This journey chooses `Slideshow`, which leaves the clock detail view unchanged.
 - `config get` reads `config.json`. Launch already waited until `screensaverTimeout` existed.

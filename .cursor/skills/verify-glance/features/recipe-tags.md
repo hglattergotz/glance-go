@@ -1,11 +1,11 @@
 # Recipe tags
 
-Recipe tags lets a person add a tag from the Recipes Tags tab, see it survive a fresh visit, and remove it. A one-character name is rejected. The stored name is lower case.
+Recipe tags lets a person add a tag from the Recipes Tags tab, see it survive a fresh visit, and remove it. The name `x` is rejected. The stored name is lower case.
 
 ## Sub-features
 
 - `tags-empty` shows the empty copy before any tag exists.
-- `tags-reject-short` keeps the empty list when the name is one character.
+- `tags-reject-short` keeps the empty list when the name is `x`.
 - `tags-create` saves a tag and shows its lower-case name with a zero recipe count.
 - `tags-persist` shows that tag after a fresh visit to Tags.
 - `tags-cancel-edit` opens the editor with a touch swipe and Cancel leaves the name in place.
@@ -36,7 +36,7 @@ Preconditions:
 ## Gotchas
 
 - The Tags tab is not the landing tab. Recipes opens on Import. Choose `Navigate to Tags`.
-- A name shorter than 2 characters is enabled in the form and rejected by the server. The page does not show the error. Prove the rejection by the list staying empty and `verify-glance tags` printing nothing.
+- The name `x` stays enabled. The server rejects it, and the page shows no error. An empty name disables Add. Prove the rejection by the list staying empty and `verify-glance tags` printing nothing.
 - Stored names are lower case. Type `Weeknight` and assert `weeknight`.
 - Creating a name that already exists does not add a second row and does not show an error.
 - Edit and delete are touch-only. `browser swipe` sends the touch drag. A click on the row does not open them. The edit and delete buttons have no accessible name; use `.tag-action-edit` and `.tag-action-delete`.
