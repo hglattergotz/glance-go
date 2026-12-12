@@ -14,7 +14,7 @@ Slideshow images lets a person upload a picture from Slideshow Settings and see 
 - Open the management console and choose the `Slideshow` tab.
 - The page starts on `Settings`. Choose a duration, or choose `Click to upload` and pick an image.
 - Choose `Manage Images` to see the library.
-- Choose `Select`, choose an image, and choose `Delete`.
+- Choose `Select`, choose an image, and choose `Delete (1)`.
 
 ## Driving it with verify-glance
 
