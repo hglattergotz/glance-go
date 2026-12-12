@@ -7,3 +7,5 @@
 *.md
 config.example.json
 web/ui/node_modules
+coverage.out
+coverage-tests.txt

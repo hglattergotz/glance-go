@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/hglattergotz/glance-go/internal/photos"
@@ -25,8 +26,27 @@ type Result struct {
 	FormattedAddress *string
 }
 
-// Endpoint is the Google Geocoding URL. Tests replace it.
-var Endpoint = "https://maps.googleapis.com/maps/api/geocode/json"
+// endpoint is the Google Geocoding URL. Tests replace it with SetEndpoint.
+// The mutex keeps a parallel test from racing with a lookup.
+var (
+	endpointMu sync.RWMutex
+	endpoint   = "https://maps.googleapis.com/maps/api/geocode/json"
+)
+
+// SetEndpoint replaces the Geocoding URL and returns the previous value.
+func SetEndpoint(next string) (previous string) {
+	endpointMu.Lock()
+	previous = endpoint
+	endpoint = next
+	endpointMu.Unlock()
+	return previous
+}
+
+func currentEndpoint() string {
+	endpointMu.RLock()
+	defer endpointMu.RUnlock()
+	return endpoint
+}
 
 // Reverse looks up coordinates. A nil result is a failure.
 // ZERO_RESULTS returns an empty Result rather than nil.
@@ -37,7 +57,7 @@ func Reverse(ctx context.Context, client *http.Client, lat, lon float64, apiKey 
 	if client == nil {
 		client = http.DefaultClient
 	}
-	u, err := url.Parse(Endpoint)
+	u, err := url.Parse(currentEndpoint())
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +77,7 @@ func Forward(ctx context.Context, client *http.Client, address, apiKey string) (
 	if client == nil {
 		client = http.DefaultClient
 	}
-	u, err := url.Parse(Endpoint)
+	u, err := url.Parse(currentEndpoint())
 	if err != nil {
 		return 0, 0, Result{}, "", err
 	}

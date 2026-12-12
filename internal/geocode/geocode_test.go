@@ -21,9 +21,8 @@ func TestZeroResultsIsSuccessAndFailureStaysFailed(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(srv.Close)
-	prev := Endpoint
-	Endpoint = srv.URL
-	t.Cleanup(func() { Endpoint = prev })
+	prev := SetEndpoint(srv.URL)
+	t.Cleanup(func() { SetEndpoint(prev) })
 
 	db, err := appdb.Open(filepath.Join(t.TempDir(), "glance.db"))
 	if err != nil {
@@ -99,9 +98,8 @@ func TestReverseParsesRegionShort(t *testing.T) {
 		]}]}`))
 	}))
 	t.Cleanup(srv.Close)
-	prev := Endpoint
-	Endpoint = srv.URL
-	t.Cleanup(func() { Endpoint = prev })
+	prev := SetEndpoint(srv.URL)
+	t.Cleanup(func() { SetEndpoint(prev) })
 	got, err := Reverse(context.Background(), srv.Client(), 1, 2, "key")
 	if err != nil {
 		t.Fatal(err)

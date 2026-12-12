@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Reprint the per-package lines from a `go test -cover` log.
+set -euo pipefail
+
+file="${1:-coverage-tests.txt}"
+if [[ ! -f "${file}" ]]; then
+  echo "coverage log not found: ${file}" >&2
+  exit 1
+fi
+
+echo "coverage by package:"
+awk '
+  /coverage:/ {
+    line = $0
+    sub(/^[ \t]+/, "", line)
+    print line
+  }
+' "${file}"

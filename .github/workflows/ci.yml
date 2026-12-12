@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/ui/package-lock.json
+
+      - name: Install UI test dependencies
+        working-directory: web/ui
+        run: npm ci
+
+      - name: Install golangci-lint
+        run: |
+          curl -sSL https://github.com/golangci/golangci-lint/releases/download/v1.61.0/golangci-lint-1.61.0-linux-amd64.tar.gz \
+            | tar -xz --strip-components=1 -C "$(go env GOPATH)/bin" golangci-lint-1.61.0-linux-amd64/golangci-lint
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Check
+        run: make check
+
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build --platform linux/amd64 --tag glance-go:ci .

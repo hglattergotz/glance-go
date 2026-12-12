@@ -15,11 +15,31 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
-// BaseURL is the Google Weather API root. Tests replace it.
-var BaseURL = "https://weather.googleapis.com/v1"
+// baseURL is the Google Weather API root. Tests replace it with SetBaseURL.
+// The mutex keeps a parallel test from racing with a fetch.
+var (
+	baseMu  sync.RWMutex
+	baseURL = "https://weather.googleapis.com/v1"
+)
+
+// SetBaseURL replaces the Weather API root and returns the previous value.
+func SetBaseURL(next string) (previous string) {
+	baseMu.Lock()
+	previous = baseURL
+	baseURL = next
+	baseMu.Unlock()
+	return previous
+}
+
+func currentBaseURL() string {
+	baseMu.RLock()
+	defer baseMu.RUnlock()
+	return baseURL
+}
 
 // LocationKey is lat,lon rounded to 2 decimals, plus the unit system.
 func LocationKey(lat, lon float64, units string) string {
@@ -250,7 +270,7 @@ func Fetch(ctx context.Context, client *http.Client, apiKey string, lat, lon flo
 }
 
 func getJSON(ctx context.Context, client *http.Client, endpoint, apiKey string, params map[string]string) (map[string]any, error) {
-	u, err := url.Parse(strings.TrimRight(BaseURL, "/") + endpoint)
+	u, err := url.Parse(strings.TrimRight(currentBaseURL(), "/") + endpoint)
 	if err != nil {
 		return nil, err
 	}

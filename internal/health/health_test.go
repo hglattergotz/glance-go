@@ -142,3 +142,19 @@ func TestProbeUnreachable(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestProbeRequiresURL(t *testing.T) {
+	if err := Probe(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "url is required") {
+		t.Fatalf("err %v", err)
+	}
+	if err := Probe(context.Background(), "://bad"); err == nil {
+		t.Fatal("invalid url was accepted")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	srv := httptest.NewServer(http.HandlerFunc(ServeHTTP))
+	t.Cleanup(srv.Close)
+	if err := Probe(ctx, srv.URL); err == nil {
+		t.Fatal("canceled probe succeeded")
+	}
+}
