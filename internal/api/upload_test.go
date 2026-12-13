@@ -96,9 +96,8 @@ func TestSlideshowUploadGeocode(t *testing.T) {
 		_, _ = w.Write([]byte(reply))
 	}))
 	t.Cleanup(srv.Close)
-	old := geocode.Endpoint
-	geocode.Endpoint = srv.URL
-	t.Cleanup(func() { geocode.Endpoint = old })
+	old := geocode.SetEndpoint(srv.URL)
+	t.Cleanup(func() { geocode.SetEndpoint(old) })
 
 	app := openApp(t)
 	app.HTTP = srv.Client()

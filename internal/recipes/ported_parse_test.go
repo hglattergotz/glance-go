@@ -104,9 +104,7 @@ func TestPortedParserProperties(t *testing.T) {
 			if !sameStrings(got.Equipment, keepTrimmed(asStrings(body["equipment"]))) || !sameStrings(got.Notes, keepTrimmed(asStrings(body["notes"]))) {
 				t.Fatalf("equipment %#v notes %#v", got.Equipment, got.Notes)
 			}
-			if len(got.Equipment) > 0 && len(got.Notes) > 0 && &got.Equipment[0] == &got.Notes[0] && got.Equipment[0] == got.Notes[0] && len(got.Equipment) == 1 && len(got.Notes) == 1 {
-				// Distinct backing arrays are what the Node test checks with !==.
-			}
+			// Distinct backing arrays are what the Node test checks with !==.
 			if len(got.Equipment) > 0 && len(got.Notes) > 0 && sameSliceHeader(got.Equipment, got.Notes) {
 				t.Fatal("equipment and notes share a backing array")
 			}

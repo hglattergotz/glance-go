@@ -11,6 +11,16 @@ The unit tests cover CLI parsing, config reads and writes, the SQLite schema and
 go test ./...
 ```
 
+GitHub Actions workflow `.github/workflows/ci.yml` runs on pull requests and on pushes to `main`. It uses the Go version in `go.mod` and the module cache. `make check` is the same local gate:
+
+- `gofmt -l` is empty
+- `go vet ./...`
+- `go build ./...`
+- `golangci-lint run ./...` with `.golangci.yml` (govet, staticcheck, ineffassign, unused, gosimple). Install v1.61.0 so the binary matches CI.
+- `go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...`, then `scripts/coverage-summary` prints each package's coverage line
+
+The `test` job installs `web/ui` with `npm ci` before `make check`. The `image` job runs `docker build` for the Dockerfile and does not push the image. Tests use local fakes. They do not call Google, OpenAI, or any other network service.
+
 Expect every package to pass. `web/ui/node_modules` has to be present because `go test` runs the composable tests with `node --experimental-strip-types --test` inside `web/ui`. If `web/ui/node_modules/vue` is missing:
 
 ```bash

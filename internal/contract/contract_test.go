@@ -70,15 +70,15 @@ func TestNodeContract(t *testing.T) {
 	t.Cleanup(page.Close)
 	pageURL := page.URL + "/recipe"
 
-	origWeather, origGeo, origChat := weather.BaseURL, geocode.Endpoint, recipes.ChatCompletionsURL
+	origWeather := weather.SetBaseURL(stub.URL + "/v1")
+	origGeo := geocode.SetEndpoint(stub.URL + "/maps/api/geocode/json")
+	origChat := recipes.ChatCompletionsURL
+	recipes.ChatCompletionsURL = stub.URL + "/v1/chat/completions"
 	t.Cleanup(func() {
-		weather.BaseURL = origWeather
-		geocode.Endpoint = origGeo
+		weather.SetBaseURL(origWeather)
+		geocode.SetEndpoint(origGeo)
 		recipes.ChatCompletionsURL = origChat
 	})
-	weather.BaseURL = stub.URL + "/v1"
-	geocode.Endpoint = stub.URL + "/maps/api/geocode/json"
-	recipes.ChatCompletionsURL = stub.URL + "/v1/chat/completions"
 
 	dir := t.TempDir()
 	app, err := api.Open(dir)

@@ -98,9 +98,7 @@ func stripFence(content string) string {
 	} else if strings.HasPrefix(jsonContent, "```") {
 		jsonContent = jsonContent[3:]
 	}
-	if strings.HasSuffix(jsonContent, "```") {
-		jsonContent = jsonContent[:len(jsonContent)-3]
-	}
+	jsonContent = strings.TrimSuffix(jsonContent, "```")
 	return strings.TrimSpace(jsonContent)
 }
 
