@@ -1,15 +1,35 @@
+version: "2"
 run:
-  timeout: 5m
   modules-download-mode: readonly
-
 linters:
-  disable-all: true
+  default: none
   enable:
     - govet
-    - staticcheck
     - ineffassign
+    - staticcheck
     - unused
-    - gosimple
-
-issues:
-  exclude-use-default: false
+  settings:
+    staticcheck:
+      # Keep the v1.61.0 gate. Tests assert the current error strings.
+      checks:
+        - all
+        - -ST1000
+        - -ST1003
+        - -ST1005
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

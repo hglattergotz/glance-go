@@ -16,7 +16,7 @@ GitHub Actions workflow `.github/workflows/ci.yml` runs on pull requests and on 
 - `gofmt -l` is empty
 - `go vet ./...`
 - `go build ./...`
-- `golangci-lint run ./...` with `.golangci.yml` (govet, staticcheck, ineffassign, unused, gosimple). Install v1.61.0 so the binary matches CI.
+- `golangci-lint run ./...` with `.golangci.yml` (govet, staticcheck, ineffassign, unused). Install v2.16.0 so the binary matches CI.
 - `go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...`, then `scripts/coverage-summary` prints each package's coverage line
 
 The `test` job installs `web/ui` with `npm ci` before `make check`. The `image` job runs `docker build` for the Dockerfile and does not push the image. Tests use local fakes. They do not call Google, OpenAI, or any other network service.

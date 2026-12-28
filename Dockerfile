@@ -3,7 +3,7 @@
 # The HEALTHCHECK calls the binary. This image has no curl.
 # scripts/deploy-nas is what ships it. Do not deploy unless asked.
 
-FROM golang:1.22-bookworm AS build
+FROM golang:1.25-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY cmd ./cmd
