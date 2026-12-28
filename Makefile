@@ -22,7 +22,7 @@ build:
 	$(GO) build ./...
 
 lint:
-	@command -v golangci-lint >/dev/null || { echo "install golangci-lint v1.61.0"; exit 1; }
+	@command -v golangci-lint >/dev/null || { echo "install golangci-lint v2.16.0"; exit 1; }
 	golangci-lint run ./...
 
 test:
